@@ -105,7 +105,8 @@ export function useInterpreter(call: Call, into: (c: Caption) => string, quick: 
 			waiting.current++
 			const mine = era.current, id = from === 0 && c.end ? c.id : 0
 			const server = () => ask!({ key, id, body: text, lang: c.lang }, to).then((x) => x.body)
-			const said = Promise.race([prepared(c.lang, to, text).catch(() => (ask ? server().catch(() => new Promise((ok) => setTimeout(ok, 700)).then(server)) : '')).catch(() => ''), new Promise<string>((ok) => setTimeout(ok, 9000, ''))])
+			const browser = () => prepared(c.lang!, to, text), twice = () => server().catch(() => new Promise((ok) => setTimeout(ok, 700)).then(server))
+			const said = Promise.race([(quick && ask ? twice().catch(browser) : browser().catch(() => (ask ? twice() : ''))).catch(() => ''), new Promise<string>((ok) => setTimeout(ok, 9000, ''))])
 			// Translated at the same time, spoken one after the other.
 			const part = (x: string): Part => ({ text: x, to, sid: c.sid, own }), heard = said.then((x) => sound(part(x)))
 			line.current = line.current.then(() => said).then(async (x) => {

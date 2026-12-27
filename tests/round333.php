@@ -26,5 +26,6 @@ $h = fn (string $l, float $s, string $t) => ['lang' => $l, 'sure' => $s, 'text' 
 foreach ([['ar', -1.34, 'وراء المنطقة.', -1.6, 'Anora Atmen.'], ['ru', -0.9, 'Власти Атмы.', -0.42, 'Wo ist die Atme?'], ['cs', -0.63, 'Admin, pobejstvu.', -0.34, 'Admin, wo bist du?'], ['en', -0.35, 'Wir brauchen den Admin weiterzumachen.', -0.29, 'Wir brauchen den Admin weiterzumachen.'], ['en', -0.87, 'This is my new favorite movie.', -0.54, 'Das ist mein Lieblingslied.']] as [$l, $s, $t, $s2, $t2]) {
 	$ok(!$o($h($l, $s, $t), $h('de', $s2, $t2)), "German is not taken for $l");
 }
+foreach ([['uk', 'Дякую.'], ['ru', 'Продолжение следует...'], ['uk', 'Дякую за перегляд!']] as [$l, $t]) { $ok(!$o($h($l, -0.3, $t), $h('de', -0.9, '')), "a cough is not $l"); }
 $ok($o($h('it', -0.2, 'Dobbiamo decidere la data della festa.'), $h('de', -0.25, 'Dobbiamo decidere la data della festa.')), 'Italian is Italian, also after German'); $ok($o($h('it', -0.2, 'Dobbiamo decidere la data.'), $h('de', -0.8, 'Wir müssen das Datum.')), 'and when it reads differently');
 $rooms->delete($row()); echo "FAILED $bad\n";

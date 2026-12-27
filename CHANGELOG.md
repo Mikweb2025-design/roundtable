@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.33.4
+
+**Translation**
+- A noise taken for a Russian or Ukrainian "thank you" no longer turns everything said afterwards into Russian. That was why sentences were translated wrongly or not at all.
+- With an AI service, it translates the captions and what is read aloud, and the browser only helps when it fails. It goes by the words, also when the language was recognised wrongly.
+- A sentence that is in your language already is left as it is.
+
 ## 0.33.3
 
 **Transcript and captions**

@@ -57,16 +57,17 @@ export function useReading(lines: Readable[], to: string, ask?: (l: Readable, to
 			if (!l.lang || l.lang === to || done.has(key) || Date.now() - (missed.get(key) ?? 0) < 15000) continue
 			missed.set(key, Date.now())
 			const server = () => {
-				if (ask && !l.id && quick) {
-					// A sentence that is still growing: one question at a time, always with the newest words.
-					if (asking.has(l.key)) { missed.delete(key); return }
-					asking.add(l.key)
-					Promise.race([ask(l, to).then((x) => { done.set(key, x.body); fresh() }), new Promise((ok) => setTimeout(ok, 15000))]).catch(() => {}).finally(() => asking.delete(l.key)); return
-				}
 				if (!ask || !l.id) { missed.delete(key); return }
-				if (quick) { ask(l, to).then((x) => { done.set(key, x.body); fresh() }).catch(() => {}); return }
 				// One after the other, or a small server would drown in them.
 				line = line.then(() => (done.has(key) || !alive.current ? undefined : Promise.race([ask(l, to).then((x) => { done.set(key, x.body); fresh() }), new Promise((ok) => setTimeout(ok, 30000))]))).catch(() => {})
+			}
+			// The AI translates whole meanings, and the words have been with it already to be written down; the browser helps where it fails.
+			if (quick && ask) {
+				// A sentence that is still growing: one question at a time, always with the newest words.
+				if (!l.id && asking.has(l.key)) { missed.delete(key); continue }
+				asking.add(l.key)
+				Promise.race([ask(l, to).then((x) => x.body), new Promise<string>((_, no) => setTimeout(no, 12000))]).catch(() => prepare(l.lang!, to, false).then((x) => x.translate(l.body)))
+					.then((s: string) => { done.set(key, s); fresh() }).catch(() => {}).finally(() => asking.delete(l.key)); continue
 			}
 			const p = pair(l.lang, to)
 			if (p.coming) server()
