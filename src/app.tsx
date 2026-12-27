@@ -146,6 +146,7 @@ function App() {
 		// From the list it is one step; from one conversation to the next one more. What lay on top of the page is left out.
 		history[(inChat && chat && !tk) || on ? 'replaceState' : 'pushState'](inChat && chat && tk ? (!token ? { depth: 1 } : on ? { depth: from.depth } : deeper()) : null, '', to); setChat(inChat); setToken(tk); if (id && tk === token) dispatchEvent(new Event('hashchange')); if (join && tk === token) setPre(true) } else if (join) setPre(true); if (callConn && tk !== callConn.token) setMini(true) }
 	const openNow = useRef(open); openNow.current = open
+	useEffect(() => { if (!start.uid || start.finder === false) return; const i = setTimeout(() => { import('./papers/learn').then((l) => l.learn()).catch(() => {}) }, 9000); return () => clearTimeout(i) }, [])
 	const [guide, setGuide] = useState<string | null>(null)
 	useEffect(() => { const h = (e: any) => setGuide(e.detail ?? ''); addEventListener('rtv-guide', h); return () => removeEventListener('rtv-guide', h) }, [])
 	useEffect(() => {

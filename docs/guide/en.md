@@ -1,6 +1,6 @@
 # Round Table: the guide
 
-Round Table brings you together at one table in Nextcloud: with video calls, chat and small rituals that make a meeting easier. This guide explains every function step by step. You do not have to read it all: pick what you need right now. It is for version 0.32.0.
+Round Table brings you together at one table in Nextcloud: with video calls, chat and small rituals that make a meeting easier. This guide explains every function step by step. You do not have to read it all: pick what you need right now. It is for version 0.33.0.
 
 ## Contents
 
@@ -716,10 +716,11 @@ You talk about a document and it comes up by itself, open at the right place. No
 
 **Good to know**
 
+- Switch it on and off: press F, the switch is at the top. It holds on all your devices. The card itself has **Switch this off** too.
 - Without a transcript you look yourself: press the key F and write a few words.
-- Only your own files are searched. No AI is asked.
-- What counts is the name, the folder and the date of the file, so a clear file name helps.
-- If it bothers you, switch off **Find files while we talk** in the same window.
+- Badly named files are found as well, because their content counts. For that your browser on a computer reads your 300 latest documents while Round Table is open.
+- Only the words are kept on your server, only for you. Switching it off deletes them. No AI is asked.
+- Scanned pages without text are only found by their name.
 
 <a id="merlin"></a>
 

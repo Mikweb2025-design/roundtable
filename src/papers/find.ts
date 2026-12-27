@@ -63,7 +63,7 @@ export function places(all: Spot[], said: string[], name = '', most = 6): Spot[]
 	const named = new Set(heard.filter((h) => title.some((w) => alike(h, w)))), rank = all.map((s, i) => {
 		let v = 0, own = 0; for (const h of hits[i]) { const w = Math.log(1 + all.length / often.get(h)!); v += named.has(h) ? w * .3 : w; if (!named.has(h)) own++ }
 		if (own && money && MONEY.test(s.text)) v += 1.2 // whoever asks what it costs wants the sum
-		return { i, own, v: v * (s.text.length < 14 ? .6 : 1) } // a heading of one word is less than the sentence below it
+		return { i, own, v: v * (s.text.length < 14 ? .6 : i === 0 && all.length > 2 && s.row === undefined ? .8 : 1) } // a heading of one word is less than the sentence below it, and the head of a letter says which one it is, not what was asked
 	}).filter((r) => r.own > 0).sort((a, b) => b.v - a.v || a.i - b.i)
 	if (!rank.length) return []
 	return rank.filter((r) => r.v >= rank[0].v * .5).slice(0, most).map((r) => all[r.i])

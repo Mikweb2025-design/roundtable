@@ -1211,10 +1211,11 @@
 							"Mit **Allen zeigen** liegt es für alle auf dem Tisch, auch für Gäste."
 						],
 						"good": [
+							"Ein- und ausschalten: Drücke F, der Schalter steht ganz oben. Er gilt auf allen deinen Geräten. Auch direkt auf der Karte gibt es **Ausschalten**.",
 							"Ohne Mitschrift suchst du selbst: Drücke die Taste F und schreib ein paar Wörter.",
-							"Gesucht wird nur in deinen eigenen Dateien. Es wird keine KI gefragt.",
-							"Es zählen Name, Ordner und Datum der Datei. Ein klarer Dateiname hilft also.",
-							"Wenn es stört, schalte **Dateien finden, während wir reden** im selben Fenster aus."
+							"Auch schlecht benannte Dateien werden gefunden, weil der Inhalt zählt. Dafür liest dein Browser am Computer deine 300 neuesten Dokumente, sobald Round Table offen ist.",
+							"Nur die Wörter werden auf eurem Server gemerkt, nur für dich. Beim Ausschalten werden sie gelöscht. Es wird keine KI gefragt.",
+							"Eingescannte Seiten ohne Text findet es nur über den Namen."
 						]
 					},
 					"en": {
@@ -1228,10 +1229,11 @@
 							"With **Show everybody** it lies on the table for all, visitors too."
 						],
 						"good": [
+							"Switch it on and off: press F, the switch is at the top. It holds on all your devices. The card itself has **Switch this off** too.",
 							"Without a transcript you look yourself: press the key F and write a few words.",
-							"Only your own files are searched. No AI is asked.",
-							"What counts is the name, the folder and the date of the file, so a clear file name helps.",
-							"If it bothers you, switch off **Find files while we talk** in the same window."
+							"Badly named files are found as well, because their content counts. For that your browser on a computer reads your 300 latest documents while Round Table is open.",
+							"Only the words are kept on your server, only for you. Switching it off deletes them. No AI is asked.",
+							"Scanned pages without text are only found by their name."
 						]
 					},
 					"pics": [

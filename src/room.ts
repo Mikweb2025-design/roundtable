@@ -82,6 +82,14 @@ function settle(old: State | null, s: State): State {
 export interface Live { mic: boolean, cam: boolean, screen: boolean, rec: boolean, hand: number, talk: number, direct: boolean, here: boolean, typing: number }
 
 /** One open room: keeps state, presence and messages fresh and carries signals between browsers. */
+/** Something that is not JSON, a file for example. */
+export async function fetchApi(path: string, signal?: AbortSignal, headers: Record<string, string> = {}) {
+	const ask = () => fetch(url('/api' + path), { signal, headers: { requesttoken: csrf(), ...headers } }); let r = await ask()
+	if (r.status === 412 && await renew()) r = await ask()
+	if (!r.ok) throw new ApiError('file_gone', r.status)
+	return r
+}
+
 export class RoomConn {
 	state: State | null = null
 	sessions: Session[] = []
@@ -172,7 +180,7 @@ export class RoomConn {
 	get headers(): Record<string, string> { return this.sid ? { 'X-RoundTable-Sid': this.sid, 'X-RoundTable-Key': this.key } : {} }
 	api<T = any>(method: string, path: string, body?: unknown, signal?: AbortSignal) { return call<T>(method, `/r/${this.token}${path}`, body, this.headers, signal) }
 	/** For answers that are not JSON. */
-	async fetch(path: string, signal?: AbortSignal) { const ask = () => fetch(url(`/api/r/${this.token}${path}`), { signal, headers: { requesttoken: csrf(), ...this.headers } }); let r = await ask(); if (r.status === 412 && await renew()) r = await ask(); if (!r.ok) throw new ApiError('file_gone', r.status); return r }
+	fetch(path: string, signal?: AbortSignal) { return fetchApi(`/r/${this.token}${path}`, signal, this.headers) }
 	hurry = 0
 	private gone = new Map<string, number>()
 	private minuted = 0

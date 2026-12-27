@@ -33,7 +33,10 @@ class FinderService {
 	private const MOST = 1500;
 	/** Without a memory cache the files are looked up each time, so only the latest. */
 	private const FEW = 200;
-	private const FRESH = 240;
+	private const FRESH = 90;
+	/** So many papers are known by what stands in them, up to this size. */
+	private const DEEP = 300;
+	private const HEAVY = 10_000_000;
 	private const KINDS = ['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 		'application/vnd.openxmlformats-officedocument.presentationml.presentation', 'application/vnd.oasis.opendocument.text', 'application/vnd.oasis.opendocument.spreadsheet',
 		'application/vnd.oasis.opendocument.presentation', 'text/csv', 'text/markdown', 'text/plain'];
@@ -55,6 +58,8 @@ class FinderService {
 	];
 	/** Said about papers, not a name for one of them. */
 	private const CUE = '/^(datei|dokument|unterlage|anhang|tabelle|pdf|excel|word|file|document|sheet|spreadsheet|attachment|allegat|document|foglio|tabell|fichier|archivo|bestand|liste|lista|list$|paper$|seite|pagina|page$)/';
+	/** With one of these a paper is certainly meant: not “listen”, “excellent” or “on the other side”. */
+	private const PAPER = '/^(datei(en)?|dokument(e|en|s)?|unterlagen?|anhang|pdfs?|files?|documents?|attachments?|spreadsheets?|allegat[oi]|document[oi]|foglio|fichiers?|archivos?|tabellen?|excel)$/';
 	/** In a name they say nothing. */
 	private const DULL = ['final' => 1, 'finale' => 1, 'version' => 1, 'versione' => 1, 'copy' => 1, 'kopie' => 1, 'copia' => 1, 'scan' => 1, 'document' => 1, 'dokument' => 1, 'documento' => 1, 'file' => 1, 'datei' => 1, 'draft' => 1, 'entwurf' => 1, 'bozza' => 1, 'neue' => 1, 'nuovo' => 1, 'round' => 1, 'table' => 1, 'documents' => 1, 'dokumente' => 1, 'documenti' => 1, 'readme' => 1];
 	/** Words of every day, as words() writes them. */
@@ -129,9 +134,33 @@ class FinderService {
 		return $k >= 0 && $k === self::kind($b);
 	}
 
-	/** What the files of somebody are called, ready to be compared. @param list<array{id:int,name:string,dir:string,at:int,size:int,mime:string}> $files */
-	public static function index(array $files): array {
-		$vocabulary = [];
+	/** The part of a word that stays the same, for looking it up at once. @return list<string> */
+	private static function stem(string $w): array {
+		$cut = fn (string $x) => mb_strlen($x) >= 7 ? mb_substr($x, 0, 6) : (preg_replace('/(?<=...)(en|e|n|i|o|a)$/', '', $x) ?? $x);
+		return array_values(array_unique([$cut($w), $cut(preg_replace('/(?<=...)s$/', '', $w) ?? $w)]));
+	}
+
+	/** The words worth keeping of what stands in a paper, and first of all what kind of paper it says it is. */
+	public static function gist(string $text): string {
+		$words = self::words(mb_substr($text, 0, 60000));
+		$all = array_values(array_filter($words, fn ($w) => mb_strlen($w) >= 4 && mb_strlen($w) <= 30 && !preg_match('/\d/', $w)));
+		$kinds = [];
+		foreach (array_slice($words, 0, 60) as $i => $w) {
+			if (($k = self::kind($w)) >= 0 && ($i === 0 || !preg_match(self::MAYBE, $w) || preg_match(self::ARTICLE, $words[$i - 1]))) {
+				$kinds['#' . $k] = true;
+			}
+		}
+		$count = array_count_values(array_filter($all, fn ($w) => self::telling($w)));
+		$first = array_slice($count, 0, 130, true);
+		$rest = array_diff_key($count, $first);
+		arsort($rest);
+		return implode(' ', array_map('strval', array_merge(array_keys($kinds), array_keys($first), array_slice(array_keys($rest), 0, 130))));
+	}
+
+	/** What the files of somebody are called, ready to be compared. @param list<array{id:int,name:string,dir:string,at:int,size:int,mime:string}> $files
+	 * @param array<int,string> $gists what stands in them, see gist(), by the id of the file */
+	public static function index(array $files, array $gists = []): array {
+		$vocabulary = $text = [];
 		foreach ($files as $i => $f) {
 			$stem = preg_replace('/\.[A-Za-z0-9]{1,8}$/', '', $f['name']) ?? $f['name'];
 			$own = array_values(array_unique(array_filter(self::words($stem), fn ($w) => !isset(self::DULL[$w]) && (mb_strlen($w) >= 4 && !ctype_digit($w)))));
@@ -144,8 +173,13 @@ class FinderService {
 				}
 			}
 			$files[$i]['own'] = count($own);
+			foreach (explode(' ', $gists[$f['id']] ?? '') as $w) {
+				foreach ($w === '' ? [] : ($w[0] === '#' ? [$w] : self::stem($w)) as $x) {
+					$text[$x][$i] = 1;
+				}
+			}
 		}
-		return ['files' => $files, 'words' => $vocabulary];
+		return ['files' => $files, 'words' => $vocabulary, 'text' => $text];
 	}
 
 	/** Days somebody mentions: a month, a year, yesterday, last week. @param list<string> $said */
@@ -237,13 +271,38 @@ class FinderService {
 				}
 			}
 		}
+		// What stands inside: a word many of the papers contain says nothing about one of them.
+		$inside = $sort = [];
+		$rare = max(3, (int)(count($files) * .15));
+		foreach (array_keys($heard) as $w) {
+			$w = (string)$w;
+			if (($k = self::kind($w)) >= 0) {
+				foreach ($index['text']['#' . $k] ?? [] as $i => $_) {
+					$sort[$i] = true;
+				}
+				continue;
+			}
+			if (isset(self::COMMON[$w]) || preg_match(self::CUE, $w) || preg_match('/^(' . implode('|', self::MONTHS) . ')$/', $w)) {
+				continue;
+			}
+			foreach (self::stem($w) as $x) {
+				$in = $index['text'][$x] ?? [];
+				if ($in && ($asked || count($in) <= $rare)) {
+					foreach ($in as $i => $_) {
+						$inside[$i][$w] = log(1 + count($files) / count($in));
+					}
+				}
+			}
+		}
+		foreach ($inside + $sort as $i => $_) {
+			$hits[$i] ??= [];
+		}
+		$told = array_filter(array_keys($heard), fn ($w) => self::kind((string)$w) >= 0 || preg_match(self::PAPER, (string)$w)) !== [] || array_filter($said, fn ($w) => preg_match(self::PAPER, $w)) !== [];
 		$days = self::days($said, $now, $zone);
+		$when = $days['month'] || $days['year'] || $days['from'];
 		$out = [];
 		foreach ($hits as $i => $h) {
 			$name = array_filter($h, fn ($x) => $x[0] === 2);
-			if (!$name && !$asked) {
-				continue;
-			}
 			$heardOf = array_unique(array_column($name, 3)); // "harbour" said once does not count twice
 			$n = count($heardOf);
 			$folder = count(array_filter($h, fn ($x) => $x[0] === 1 && !in_array($x[3], $heardOf, true)));
@@ -252,13 +311,20 @@ class FinderService {
 			$whole = $files[$i]['own'] > 0 && count($name) >= $files[$i]['own'];
 			$one = $name ? reset($name) : [0, 0, 99, ''];
 			$paper = array_filter($heardOf, fn ($w) => self::kind($w) >= 0) !== [];
-			if (!$asked && $n === 1 && preg_match(self::CUE, $one[3])) { // "a list" is any list
+			$more = array_diff_key($inside[$i] ?? [], array_flip(array_map('strval', $heardOf)));
+			$deep = count($more);
+			// Words inside a paper only count when a paper was spoken of.
+			$found = !$apart && ($dated || !$when) && ((isset($sort[$i]) && $deep >= 1) || ($told && $deep >= ($n >= 1 ? 1 : 2)));
+			if (!$name && !$asked && !$found) {
 				continue;
 			}
-			if (!($asked || ($n >= 2 && ($cue || $paper || ($strong >= 2 && !$apart))) || $dated || ($folder > 0 && ($cue || $paper)) || ($whole && ($cue || $paper) && $one[2] <= 3))) {
+			if (!$asked && !$found && $n === 1 && preg_match(self::CUE, $one[3])) { // "a list" is any list
 				continue;
 			}
-			$score = array_sum(array_map(fn ($x) => $x[1] * ($x[0] === 2 ? 1 : .4), $h)) + $dated + ($whole ? 1 : 0);
+			if (!($asked || $found || ($n >= 2 && ($cue || $paper || ($strong >= 2 && !$apart))) || ($name && $dated) || ($folder > 0 && ($cue || $paper)) || ($whole && ($cue || $paper) && $one[2] <= 3))) {
+				continue;
+			}
+			$score = array_sum(array_map(fn ($x) => $x[1] * ($x[0] === 2 ? 1 : .4), $h)) + $dated + ($whole ? 1 : 0) + .7 * array_sum($more) + (isset($sort[$i]) ? 1 : 0) + ($found ? 3 : 0) - ($dated === 0 && $when ? 9 : 0); // “from March” counts more than what stands inside
 			$out[] = [$i, $score];
 		}
 		usort($out, fn ($a, $b) => $b[1] <=> $a[1] ?: $files[$b[0]]['at'] <=> $files[$a[0]]['at']);
@@ -268,13 +334,13 @@ class FinderService {
 	/** The documents of somebody, the latest first. Asked anew every few minutes. */
 	private function mine(string $uid, bool $anew = false): array {
 		if (!$this->caches->isAvailable()) {
-			return self::index($this->list($uid, self::FEW));
+			return self::index($this->list($uid, self::FEW), array_column($this->db->all('rtv_papers', ['uid' => $uid], 'at', true, self::FEW), 'words', 'file_id'));
 		}
 		$cache = $this->caches->createDistributed('roundtable-finder');
 		$key = hash('sha256', $uid);
 		$x = $anew ? null : $cache->get($key);
 		if (!is_array($x) || !isset($x['files'], $x['words'])) {
-			$x = self::index($this->list($uid, self::MOST));
+			$x = self::index($this->list($uid, self::MOST), array_column($this->db->all('rtv_papers', ['uid' => $uid]), 'words', 'file_id'));
 			$cache->set($key, $x, self::FRESH);
 		}
 		return $x;
@@ -300,6 +366,83 @@ class FinderService {
 			$out[] = ['id' => $n->getId(), 'name' => $n->getName(), 'dir' => trim(dirname($path), '/.'), 'at' => $n->getMTime(), 'size' => (int)$n->getSize(), 'mime' => $n->getMimetype()];
 		}
 		return $out;
+	}
+
+	public function on(string $uid): bool {
+		return $this->config->getUserValue($uid, 'roundtable', 'finder', 'on') !== 'off';
+	}
+
+	/** Switched off, it also forgets what it knows about the papers. */
+	public function switch(string $uid, bool $on): void {
+		$this->config->setUserValue($uid, 'roundtable', 'finder', $on ? 'on' : 'off');
+		if (!$on) {
+			$this->db->delete('rtv_papers', ['uid' => $uid]);
+			$this->caches->createDistributed('roundtable-finder')->remove(hash('sha256', $uid));
+		}
+	}
+
+	/** Forgets the words of papers that are gone, and all of them when it is switched off. @return array{0:list<array>,1:array<int,array>} the papers there are and what is known */
+	public function tidy(string $uid): array {
+		if (!$this->on($uid)) {
+			$this->db->delete('rtv_papers', ['uid' => $uid]);
+			return [[], []];
+		}
+		$files = array_slice($this->mine($uid, true)['files'], 0, self::DEEP);
+		// What was written down in a meeting holds the very words that are said again: it would always win. By name it is still found.
+		$ids = array_column($files, 'id');
+		$ours = array_flip([...array_column($this->db->all('rtv_calls', ['transcript_file' => $ids]), 'transcript_file'), ...array_column($this->db->all('rtv_calls', ['minutes_file' => $ids]), 'minutes_file')]);
+		$files = array_values(array_filter($files, fn ($f) => !isset($ours[$f['id']])));
+		$known = array_column($this->db->all('rtv_papers', ['uid' => $uid]), null, 'file_id');
+		foreach (array_chunk(array_values(array_diff(array_keys($known), array_column($files, 'id'))), 500) as $ids) {
+			$this->db->delete('rtv_papers', ['uid' => $uid, 'file_id' => $ids]);
+		}
+		return [$files, $known];
+	}
+
+	/** Everybody has their turn now and then, also those who only come with the phone. One account each time keeps it cheap. */
+	public function sweep(): void {
+		$last = $this->db->all('rtv_papers', ['id' => ['>', 0]], 'id', true, 1)[0]['id'] ?? 0;
+		$one = $last ? $this->db->all('rtv_papers', ['id' => ['>', random_int(0, $last - 1)]], 'id', false, 1) : [];
+		if ($one) {
+			$this->tidy($one[0]['uid']);
+		}
+	}
+
+	/** Papers whose words are not known yet, the latest first. The browser of the one they belong to reads them. */
+	public function todo(string $uid): array {
+		[$files, $known] = $this->tidy($uid);
+		// One that is being worked on is read again when it has been left alone for half an hour.
+		$new = array_filter($files, fn ($f) => $f['size'] <= self::HEAVY && (!isset($known[$f['id']]) || ($known[$f['id']]['at'] !== $f['at'] && $f['at'] < time() - 1800)));
+		return array_map(fn ($f) => self::view($f), array_slice(array_values($new), 0, 60));
+	}
+
+	/** @param int $at the version that was read: if there is a newer one by now, that is read as well */
+	public function learn(string $uid, int $id, string $text, int $at): void {
+		if (!$this->on($uid)) {
+			throw new Refused('not_now', 409);
+		}
+		try {
+			$this->files->find($uid, $id);
+		} catch (Refused $e) {
+			// Among the papers, but not to be passed on: it is remembered without words, so that nobody asks for it again.
+			if (!in_array($id, array_column($this->mine($uid)['files'], 'id'), true)) {
+				throw $e;
+			}
+			$text = '';
+		}
+		$set = ['at' => $at, 'words' => self::gist($text)];
+		if ($this->db->update('rtv_papers', $set, ['uid' => $uid, 'file_id' => $id]) === 0) {
+			$this->db->insertNew('rtv_papers', ['uid' => $uid, 'file_id' => $id] + $set);
+		}
+		// Switched off on another device in this very moment?
+		\OCP\Server::get(\OCP\Config\IUserConfig::class)->clearCache($uid);
+		if (!$this->on($uid)) {
+			$this->db->delete('rtv_papers', ['uid' => $uid]);
+		}
+	}
+
+	public function own(string $uid, int $id): File {
+		return $this->files->find($uid, $id);
 	}
 
 	private static function view(array $f): array {

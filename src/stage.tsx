@@ -546,7 +546,7 @@ export function Stage({ call, conn, s, mini, expand, leave }: { call: Call, conn
 					{ icon: 'again', label: t('What was that?'), hint: t('You missed something? Hear what was just said once more, only for you. Key R.'), run: () => setAgain(true) },
 					!!s.speech.ai && conn.member && { icon: 'spark', label: t('Ask the AI'), hint: t('What did I miss, what was agreed, who said what.'), run: () => setPanel('said') },
 					conn.member && { icon: 'orb', label: t('Ask Merlin'), hint: t('What was decided in earlier meetings.'), run: () => merlin.open() },
-					conn.member && { icon: 'finder', label: t('The right file'), hint: t('It comes up while you talk about it, or look for it here. Key F.'), run: () => finder.open() },
+					conn.member && { icon: 'finder', crossed: !finder.on, label: t('The right file'), hint: finder.on ? t('On: it comes up while you talk about it. Look for it or switch it off here. Key F.') : t('Off: no file comes up by itself. Look for it or switch it on here. Key F.'), run: () => finder.open() },
 					conn.member && !cast && !group && s.room.kind !== 'direct' && { icon: 'raven', label: t('Leave my raven here'), hint: t('Go and do something else. It calls you when they need you.'), run: () => setRaven(true) },
 					writing && { icon: 'mic', crossed: !call.writeMe, label: call.writeMe ? t('Leave my voice out') : t('Write my voice down'), hint: t('Only what you say, for the rest of this call.'), run: () => { call.writeMe = !call.writeMe; conn.emit() } },
 					{ icon: 'bell', crossed: !cuesOn(), label: cuesOn() ? t('Switch the sounds off') : t('Switch the sounds on'), hint: t('A knock when somebody raises a hand, a bell when somebody comes or goes.'), run: () => { setCues(!cuesOn()); conn.emit() } }],

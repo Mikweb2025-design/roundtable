@@ -66,6 +66,7 @@ class Sweep extends TimedJob {
 		$this->safely(fn () => $this->speech->tidy());
 		$this->safely(fn () => $this->tapes->sweep());
 		$this->safely(fn () => $this->banners->sweep());
+		$this->safely(fn () => \OCP\Server::get(\OCA\RoundTable\Service\FinderService::class)->sweep());
 		// An account was deleted or switched off: perhaps only its answer was missing. Each room has its turn about once an hour.
 		$turn = random_int(0, 11);
 		foreach ($this->db->all('rtv_rooms', ['kind' => 'meeting', 'state' => 'open', 'starts_at' => ['>', time()]]) as $room) {

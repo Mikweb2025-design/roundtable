@@ -28,8 +28,45 @@ class FinderController extends Base {
 		private Access $access,
 		private MeetingService $meetings,
 		private FinderService $finder,
+		private ?string $userId,
 	) {
 		parent::__construct(Application::APP_ID, $request);
+	}
+
+	/** Is it on, and which papers has nobody read yet? */
+	#[NoAdminRequired]
+	#[UserRateLimit(limit: 20, period: 60)]
+	public function todo(): JSONResponse {
+		return $this->answer(fn (): array => ($on = $this->finder->on((string)$this->userId)) ? ['on' => $on, 'todo' => $this->finder->todo((string)$this->userId)] : ['on' => false, 'todo' => $this->finder->tidy((string)$this->userId)[0]]);
+	}
+
+	#[NoAdminRequired]
+	#[UserRateLimit(limit: 30, period: 60)]
+	public function turn(bool $on = true): JSONResponse {
+		return $this->answer(function () use ($on): array {
+			$this->finder->switch((string)$this->userId, $on);
+			return ['on' => $on];
+		});
+	}
+
+	#[NoAdminRequired]
+	#[UserRateLimit(limit: 120, period: 60)]
+	public function own(int $id): Response {
+		try {
+			return $this->hand($this->finder->own((string)$this->userId, $id));
+		} catch (Refused $e) {
+			return new DataResponse(['error' => $e->getMessage()], $e->getCode());
+		}
+	}
+
+	/** What stands in a paper. Only its words are kept, not the text. */
+	#[NoAdminRequired]
+	#[UserRateLimit(limit: 120, period: 60)]
+	public function learn(int $id, string $text = '', int $at = 0): JSONResponse {
+		return $this->answer(function () use ($id, $text, $at): array {
+			$this->finder->learn((string)$this->userId, $id, mb_strcut($text, 0, 400000), max(0, $at));
+			return [];
+		});
 	}
 
 	/** @param list<int> $not */
@@ -42,6 +79,9 @@ class FinderController extends Base {
 			// Groups are not written down, and what is switched off does not listen.
 			if ($call === null || $call['transcript'] !== 1 || ($me->session['in_call'] ?? 0) !== 1 || ($me->session['grp'] ?? 0) !== 0) {
 				throw new Refused('not_now', 409);
+			}
+			if (!$this->finder->on($me->uid)) {
+				return ['hit' => null, 'on' => false];
 			}
 			return ['hit' => $this->finder->hear($me, $call, array_map(fn ($i) => (int)(is_scalar($i) ? $i : 0), array_slice($not, 0, 300)))];
 		});
@@ -65,6 +105,10 @@ class FinderController extends Base {
 		} catch (Refused $e) {
 			return new DataResponse(['error' => $e->getMessage()], $e->getCode());
 		}
+		return $this->hand($f);
+	}
+
+	private function hand(\OCP\Files\File $f): Response {
 		$r = new StreamResponse($f->fopen('rb'));
 		// Always a download: an HTML file must never run inside Nextcloud.
 		$r->addHeader('Content-Type', 'application/octet-stream');

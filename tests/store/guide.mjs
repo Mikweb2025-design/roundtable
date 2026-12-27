@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 import { api, person, problems, URL_ } from '../e2e/lib.mjs'
 const [out, lang, ...want] = process.argv.slice(2), de = lang === 'de', L = (e, d) => (de ? d : e), wait = (ms) => new Promise((r) => setTimeout(r, ms))
 const book = JSON.parse(readFileSync(new URL('../../l10n-src/de.json', import.meta.url))), T = (k) => { const v = de ? book[k] : k; if (!v) throw new Error('no text ' + k); return v }
-const IDS = ['anna', 'marco', 'sofia', 'jonas'], size = { w: 1440, h: 900, lang: de ? 'de-DE' : 'en-GB' }, now = () => Math.floor(Date.now() / 1000)
+const IDS = (process.env.WHO ?? 'anna,marco,sofia,jonas').split(','), size = { w: 1440, h: 900, lang: de ? 'de-DE' : 'en-GB' }, now = () => Math.floor(Date.now() / 1000)
 const php = (...a) => execFileSync('docker', ['exec', '-u', 'www-data', '-e', 'PEN=' + process.env.PEN, '-e', 'SAY=' + lang, 'nc-roundtable', 'php', '/tmp/guide.php', ...a], { encoding: 'utf8' })
 const sql = (q) => execFileSync('docker', ['exec', 'nc-roundtable-db', 'psql', '-U', 'nc', '-d', 'nc', '-qAtc', q], { encoding: 'utf8' }).trim().split('\n')[0]
 let bad = 0, cur

@@ -1,6 +1,6 @@
 # Round Table: die Anleitung
 
-Round Table bringt euch in Nextcloud an einen Tisch: mit Videoanrufen, Chat und kleinen Ritualen, die ein Treffen leichter machen. Diese Anleitung erklärt jede Funktion Schritt für Schritt. Du musst nicht alles lesen: Such dir heraus, was du gerade brauchst. Sie gilt für Version 0.32.0.
+Round Table bringt euch in Nextcloud an einen Tisch: mit Videoanrufen, Chat und kleinen Ritualen, die ein Treffen leichter machen. Diese Anleitung erklärt jede Funktion Schritt für Schritt. Du musst nicht alles lesen: Such dir heraus, was du gerade brauchst. Sie gilt für Version 0.33.0.
 
 ## Inhalt
 
@@ -716,10 +716,11 @@ Ihr sprecht über ein Dokument, und es erscheint von selbst, aufgeschlagen an de
 
 **Gut zu wissen**
 
+- Ein- und ausschalten: Drücke F, der Schalter steht ganz oben. Er gilt auf allen deinen Geräten. Auch direkt auf der Karte gibt es **Ausschalten**.
 - Ohne Mitschrift suchst du selbst: Drücke die Taste F und schreib ein paar Wörter.
-- Gesucht wird nur in deinen eigenen Dateien. Es wird keine KI gefragt.
-- Es zählen Name, Ordner und Datum der Datei. Ein klarer Dateiname hilft also.
-- Wenn es stört, schalte **Dateien finden, während wir reden** im selben Fenster aus.
+- Auch schlecht benannte Dateien werden gefunden, weil der Inhalt zählt. Dafür liest dein Browser am Computer deine 300 neuesten Dokumente, sobald Round Table offen ist.
+- Nur die Wörter werden auf eurem Server gemerkt, nur für dich. Beim Ausschalten werden sie gelöscht. Es wird keine KI gefragt.
+- Eingescannte Seiten ohne Text findet es nur über den Namen.
 
 <a id="merlin"></a>
 

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.33.0
+- “The right file” now also finds a document by what stands in it: “the invoice from Hollmann” brings up `scan0012.pdf`. Your own browser reads your 300 latest documents quietly in the background; only their words are kept on your server, only for you, without numbers
+- New: switch it on or off with one touch, in the call menu, in its window (key F) or right on the card. It holds on all your devices, and switched off it forgets what it knew about your files
+- When the call is not written down yet, one button in the window starts that
+- “The offer from March”: the month that was said now counts more than anything else
+- Asked for a price, it shows the line with the sum
+- The app's own transcripts are only found by their name, because they hold the very words that are said again
+- The words of deleted files are deleted as well
+- A file you just saved is found within a minute and a half, and a short failure of the connection no longer silences it for half a minute
+
 ## 0.32.0
 - New: “The right file”. Talk about a document in a call that is written down, and it comes up by itself, open at the sentence that was meant. At first only you see it, one tap puts it on the table for everybody, visitors too
 - It understands names, folders, months and days in several languages at once: “the offer from March” also finds “Angebot 2026-03.pdf”

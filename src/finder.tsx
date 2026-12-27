@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import type { Call } from './media/call'
 import { bytes } from './parcels'
-import { locale, t } from './nc'
+import { boot, locale, t } from './nc'
 import { drawn, kindOf, readable } from './papers/kind'
 import type { Spot } from './papers/find'
-import type { RoomConn } from './room'
+import { call as api, type RoomConn } from './room'
 import type { Message, State } from './types'
 import { Icon, Later, Switch, attempt, explain, toast } from './ui'
 
@@ -12,8 +12,9 @@ import { Icon, Later, Switch, attempt, explain, toast } from './ui'
 interface Paper { id: number, name: string, dir: string, at: number, size: number, mime: string }
 interface Hit extends Paper { k: number, words: string[], others: Paper[], asked?: boolean, from?: string, msg?: Message, spot?: Spot | null }
 
-const KEY = 'roundtable-finder'
-const listens = () => { try { return localStorage.getItem(KEY) !== 'off' } catch { return true } }
+/** The switch belongs to the account: it holds on every device. */
+let listening: boolean | null = null
+const listens = () => listening ??= boot().finder !== false
 const clip = (x: unknown, max: number) => (typeof x === 'string' ? x.slice(0, max * 4).replace(/[\u202a-\u202e\u2066-\u2069]/g, '').replace(/[\s\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, max) : '')
 const num = (x: unknown, a: number, b: number) => (typeof x === 'number' && Number.isFinite(x) ? Math.max(a, Math.min(b, x)) : a)
 const day = (s: number) => new Intl.DateTimeFormat(locale(), { day: 'numeric', month: 'long', ...(new Date(s * 1000).getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) }).format(s * 1000)
@@ -23,7 +24,7 @@ const asMessage = (p: Paper, s: State): Message => ({ id: -p.id, actor: s.me.id,
 let count = 0
 export function useFinder(call: Call, conn: RoomConn, s: State, group: number, quiet: boolean) {
 	const [hit, put] = useState<Hit | null>(null), wait = useRef<Hit | null>(null), looks = useRef(false), last = useRef(new Map<string, number>()), [on, set] = useState(listens()), [asking, setAsking] = useState(false)
-	const shown = useRef<number[]>([]), upTo = useRef(-1), next = useRef(0), busy = useRef(false), now = useRef({ s, hit, on, group, quiet }); now.current = { s, hit, on, group, quiet }
+	const shown = useRef<number[]>([]), upTo = useRef(-1), next = useRef(0), miss = useRef(0), busy = useRef(false), now = useRef({ s, hit, on, group, quiet }); now.current = { s, hit, on, group, quiet }
 	const setHit = (h: Omit<Hit, 'k'> | null) => put(h && { ...h, k: ++count })
 	// Nobody loses the page one is reading because somebody else shows something: that comes afterwards.
 	const close = (k?: number) => { if (k !== undefined && now.current.hit?.k !== k) return; const n = wait.current; wait.current = null; put(n) }
@@ -48,13 +49,15 @@ export function useFinder(call: Call, conn: RoomConn, s: State, group: number, q
 			if (!on || quiet || !conn.member || group || !s.call?.transcript || hit || busy.current || document.hidden || Date.now() < next.current || top <= upTo.current) return
 			busy.current = true; upTo.current = top; next.current = Date.now() + 2500
 			try {
-				const r = (await conn.api('POST', '/finder', { not: shown.current.slice(-300) })).hit as Hit | null
-				if (r && !now.current.hit && !now.current.quiet) {
+				const got = await conn.api('POST', '/finder', { not: shown.current.slice(-300) }), r = got.hit as Hit | null
+				if (got.on === false) { listening = false; set(false); return } // switched off on another device
+				if (r && now.current.on && !now.current.hit && !now.current.quiet) {
 					shown.current.push(r.id)
 					// Somebody has put it on the table already.
 					if (!now.current.s.messages.some((m) => m.kind === 'file' && m.body === r.name && m.meta?.size === r.size && m.at > (now.current.s.call?.startedAt ?? 0))) setHit(r)
 				}
-			} catch { next.current = Date.now() + 30000 } finally { busy.current = false }
+				miss.current = 0
+			} catch { upTo.current = Math.min(upTo.current, top - 1); next.current = Date.now() + Math.min(30000, 2500 * 2 ** miss.current++) } finally { busy.current = false }
 		}, 700)
 		return () => { off(); clearInterval(i) }
 	}, [call])
@@ -70,7 +73,11 @@ export function useFinder(call: Call, conn: RoomConn, s: State, group: number, q
 	}
 	return {
 		hit, on, asking, show, open: () => setAsking(true), shut: () => setAsking(false), close,
-		listen: (v: boolean) => { try { localStorage.setItem(KEY, v ? 'on' : 'off') } catch { /* for this window then */ } set(v) },
+		listen: async (v: boolean) => {
+			listening = v; set(v)
+			if (!await attempt(() => api('PUT', '/finder', { on: v }))) { listening = !v; set(!v); return }
+			import('./papers/learn').then((l) => (v ? l.learn() : l.stop())).catch(() => {})
+		},
 		take: (p: Paper, words: string[]) => { shown.current.push(p.id); setAsking(false); setHit({ ...p, words, others: [], asked: true }) },
 		swap: (p: Paper) => { const h = now.current.hit; if (!h) return; shown.current.push(p.id); const { id, name, dir, at, size, mime } = h; setHit({ ...p, words: h.words, others: [{ id, name, dir, at, size, mime }, ...h.others.filter((o) => o.id !== p.id)] }) },
 	}
@@ -109,7 +116,7 @@ export function Found({ h, x, conn, s, aside }: { h: Hit, x: X, conn: RoomConn, 
 			<footer>{can && <button class="rtv-btn go" onClick={() => { keep(); setOpen(true) }}><Icon name="doc" />{spot ? t('Open at this place') : t('Open')}</button>}
 				{!h.from && <button class="rtv-btn" disabled={busy || told} onClick={() => show(spot ?? null)}><Icon name={told ? 'check' : 'people'} />{told ? t('Shown') : t('Show everybody')}</button>}</footer>
 			{!h.from && h.others.length > 0 && !told && <p class="others"><span>{t('Or this one?')}</span>{h.others.slice(0, 3).map((o) => <button key={o.id} disabled={busy} dir="auto" title={o.dir} onClick={() => { x.swap(o) }}>{o.name}</button>)}</p>}
-			{!h.from && !told && <p class="only"><Icon name="lock" />{t('From your files. Only you see this until you show it.')}</p>}
+			{!h.from && !told && <p class="only"><Icon name="lock" />{t('From your files. Only you see this until you show it.')}{!h.asked && <button onClick={() => { shut(); void x.listen(false); toast(t('No more files come up by themselves. The key F brings this back.')) }}>{t('Switch this off')}</button>}</p>}
 		</div>
 	</section>
 		{open && <Later get={() => import('./reader').then((r) => r.Reader)} lost={() => setOpen(false)} m={m} conn={conn} onClose={() => setOpen(false)} seek={{ words: h.words, spot }} show={h.from || told ? undefined : { label: t('Show everybody'), busy, run: show }} />}
@@ -125,9 +132,11 @@ export function FinderBox({ x, conn, s }: { x: X, conn: RoomConn, s: State }) {
 	return <dialog class="rtv-finder" ref={box} aria-label={t('The right file')} onCancel={(e) => { e.preventDefault(); x.shut() }} onClick={(e) => { if (e.target === e.currentTarget) x.shut() }}>
 		<button class="rtv-ib out" aria-label={t('Close')} onClick={x.shut}><Icon name="x" /></button>
 		<h2>{t('Which file do you mean?')}</h2>
+		<div class={'auto' + (x.on ? ' on' : '')}><Switch on={x.on} set={x.listen} label={t('Find files while we talk')} hint={x.on ? t('The file you talk about comes up by itself, also when only its text fits. Everybody only finds their own files, and no AI is asked.') : t('Off on all your devices. What was known about your files is deleted.')} />
+			{x.on && !s.call?.transcript && (s.speech.can ? <p><Icon name="quote" /><span>{t('It listens as soon as the call is written down.')}</span><button class="rtv-btn s" onClick={() => attempt(() => conn.act('POST', '/transcript', { on: true }))}>{t('Write down what is said')}</button></p> : <p><Icon name="quote" /><span>{t('This Nextcloud has no speech recognition. You can still look for files here.')}</span></p>)}
+			{x.on && s.call?.transcript && <p class="live"><i /><span>{t('It is listening for the documents you mention.')}</span></p>}</div>
 		<input ref={field} type="search" dir="auto" value={q} maxLength={200} placeholder={t('For example: offer stage March')} aria-label={t('Search in your files')} onInput={(e) => { hurry.current = false; setQ(e.currentTarget.value) }} onKeyDown={(e) => { if (e.key !== 'Enter' || e.isComposing) return; if (got?.q !== q) hurry.current = true; else if (got.found[0]) pick(got.found[0]) }} />
 		{bad ? <p class="none" role="alert">{bad}</p> : all && !all.length ? <p class="none">{q.trim() ? t('None of your documents fits.') : t('There are no documents in your files yet.')}</p>
 			: <><small class="lead">{q.trim() ? t('Fits best') : t('Last in use')}</small><ul aria-busy={!all}>{all?.map((p, i) => { const m = asMessage(p, s), k = kindOf(m); return <li key={p.id} style={{ '--i': Math.min(i, 10) } as any}><button onClick={() => pick(p)}><i class={'kind ' + (drawn(k) || k ? k : '')} aria-hidden="true">{(p.name.split('.').pop() ?? '').slice(0, 4)}</i><span><b dir="auto">{p.name}</b><small>{day(p.at)}{p.dir && <> · {p.dir}</>}</small></span></button></li> })}</ul></>}
-		<Switch on={x.on} set={x.listen} label={t('Find files while we talk')} hint={t('While the meeting is written down, the file you talk about comes up by itself. Everybody only finds their own files, and no AI is asked.')} />
 	</dialog>
 }
