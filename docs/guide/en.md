@@ -1,6 +1,6 @@
 # Round Table: the guide
 
-Round Table brings you together at one table in Nextcloud: with video calls, chat and small rituals that make a meeting easier. This guide explains every function step by step. You do not have to read it all: pick what you need right now. It is for version 0.33.5.
+Round Table brings you together at one table in Nextcloud: with video calls, chat and small rituals that make a meeting easier. This guide explains every function step by step. You do not have to read it all: pick what you need right now. It is for version 0.33.6.
 
 ## Contents
 

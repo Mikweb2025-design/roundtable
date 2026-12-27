@@ -4,7 +4,7 @@ import { clock, t } from './nc'
 import { Land, MOST, type Spot } from './realm3d'
 import type { RoomConn } from './room'
 import type { Place, State } from './types'
-import { Icon, toast } from './ui'
+import { attempt, Icon, toast } from './ui'
 
 const KINDS: Record<Place['kind'], [string, () => string]> = { agreed: ['seal', () => t('Settled')], idea: ['spark', () => t('Being talked about')], open: ['question', () => t('Still open')], risk: ['info', () => t('Danger')] }
 const short = (s: string) => { const w = s.trim().split(/\s+/); let o = ''; for (const x of w) { if ((o + ' ' + x).length > 26) break; o = (o + ' ' + x).trim() } return o ? o + (o.length < s.trim().length ? ' …' : '') : s.slice(0, 24) }
@@ -51,7 +51,7 @@ export function Realm({ s, conn, call, close }: { s: State, conn: RoomConn, call
 			const s = now.current, last = s.speech.lines[s.speech.lines.length - 1]?.id ?? 0
 			if (!s.realm.can || !conn.member || document.hidden || last <= upTo.current || Date.now() < next.current) return
 			upTo.current = last; next.current = Date.now() + 21000 + Math.random() * 5000; setBusy(true)
-			try { if ((await conn.api('POST', '/realm')).looked === false) upTo.current = 0; else setLooked(true); await conn.refresh() } catch { next.current = Date.now() + 60000; upTo.current = 0 }
+			try { if ((await conn.api('POST', '/realm')).looked === false) upTo.current = 0; else setLooked(true); await conn.refresh() } catch { next.current = Date.now() + 25000; upTo.current = 0 }
 			setBusy(false)
 		}
 		void look(); const i = setInterval(look, 2000); return () => clearInterval(i)
@@ -83,7 +83,8 @@ export function Realm({ s, conn, call, close }: { s: State, conn: RoomConn, call
 			{call && conn.member && places.length > 0 && <button class="rtv-btn s" onClick={() => { call.transport?.send({ k: 'rm' }); toast(t('Everybody gets an invitation to the map.')) }}>{t('Show everyone')}</button>}
 			<button class="rtv-ib" aria-label={t('Close the map')} title={t('Close the map')} onClick={close}><Icon name="x" /></button></header>
 		<ul class="tags">{places.map((x) => <li key={x.id} class={x.kind + (x.id === on ? ' on' : '')} ref={(el) => { el ? tags.current.set(x.id, el) : tags.current.delete(x.id) }}><button aria-pressed={x.id === on} aria-label={`${x.name}, ${KINDS[x.kind][1]()}`} onClick={() => setOn(x.id === on ? '' : x.id)}><Icon name={KINDS[x.kind][0]} /><span dir="auto">{x.name}</span></button></li>)}</ul>
-		{!places.length && <div class="empty"><h3>{t('The sea is still empty')}</h3><p>{!s.realm.can ? t('Add topics, or write down a decision or a question: each one becomes a place.') : s.call && !s.call.transcript ? t('Land rises as soon as the meeting is written down and you start talking.') : busy ? t('Drawing the map …') : looked && s.speech.lines.length ? t('Too little was understood so far for a map. Check your microphone, and talk about something: it becomes land.') : t('Land rises while you talk.')}</p></div>}
+		{!places.length && <div class="empty"><h3>{t('The sea is still empty')}</h3><p>{!s.realm.can ? t('Add topics, or write down a decision or a question: each one becomes a place.') : s.call && !s.call.transcript ? t('Land rises as soon as the meeting is written down and you start talking.') : busy ? t('Drawing the map …') : looked && s.speech.lines.length ? t('Too little was understood so far for a map. Check your microphone, and talk about something: it becomes land.') : t('Land rises while you talk.')}</p>
+			{s.realm.can && s.call && !s.call.transcript && conn.member && s.speech.can && <button class="rtv-btn go" onClick={() => attempt(() => conn.act('POST', '/transcript', { on: true }))}><Icon name="quote" />{t('Write down what is said')}</button>}</div>}
 		{p && <aside class={p.kind} aria-live="polite"><button class="rtv-ib" aria-label={t('Close')} onClick={() => setOn('')}><Icon name="x" /></button><small>{KINDS[p.kind][1]()}</small><h3 dir="auto">{p.name}</h3>{p.note && p.note !== p.name && <p dir="auto">{p.note}</p>}
 			{line && <blockquote dir="auto">{line.body.length > 260 ? line.body.slice(0, 260) + ' …' : line.body}<cite>{line.name}{from > 0 && line.at >= from && ' · ' + clock(line.at - from)}</cite></blockquote>}
 			{linked.length > 0 && <div class="roads"><small>{t('Roads lead to')}</small>{linked.map((q) => <button key={q.id} class={q.kind} onClick={() => setOn(q.id)}>{q.name}</button>)}</div>}</aside>}

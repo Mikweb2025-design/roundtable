@@ -8,6 +8,9 @@ try {
 	await P.locator('.rtv-btn.go').filter({ hasText: /call|Start/i }).first().click(); await P.locator('.rtv-pre button.go').last().click(); await P.locator('.rtv-stage').waitFor(); await wait(1500)
 	const bar = P.locator('.rtv-stage > footer'), b = (name) => bar.getByRole('button', { name, exact: true }), shot = async (n) => { await wait(400); await P.screenshot({ path: `${dir}/bar-${n}.png` }) }
 	const fits = () => bar.evaluate((f) => { const r = f.getBoundingClientRect(), last = f.querySelector('.hang').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && last.right <= innerWidth && f.scrollWidth <= f.clientWidth + 1 })
+	// The map of the realm needs the transcript, and says so with a button.
+	await tool(A, 'Map of the realm'); const go = P.locator('.rtv-realm .empty button'); await go.waitFor(); await shot('map-empty'); await go.click(); await go.waitFor({ state: 'detached' }); ok('the empty map starts the transcript', true)
+	await P.locator('.rtv-realm .tags li').first().waitFor({ timeout: 45000 }); ok('and land rises from what was said', true); await wait(1500); await shot('map-land'); await P.getByRole('button', { name: 'Close the map' }).click(); await tool(A, 'Stop the transcript'); await b('Hide the captions').waitFor({ state: 'detached' })
 	ok('there before anything is written down', await b('Write down what is said').isVisible()); await shot('off')
 	for (const w of [390, 360, 320]) { await P.setViewportSize({ width: w, height: 760 }); await wait(300); ok(`also on a phone ${w} wide`, await b('Write down what is said').isVisible() && await fits()) } await P.setViewportSize({ width: 390, height: 844 }); await shot('phone')
 	await b('Write down what is said').click(); await b('Hide the captions').waitFor(); await P.locator('.rtv-caps').waitFor(); ok('one touch starts it', true); await shot('phone-on'); await P.setViewportSize({ width: 1440, height: 900 }); await shot('on')

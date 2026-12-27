@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.33.6
+**Map of the realm**
+- Land rises from the first full sentence, also in small talk. When little was said, the AI left the map empty or answered with something that is no map, and then nothing appeared for a minute.
+- An empty map in a call that is not written down has a button that starts the transcript.
+
 ## 0.33.5
 - The button for the transcript is always in the bar of the call, also on the phone. One touch starts it; after that it shows and hides the captions, and a red dot says that it is running.
 

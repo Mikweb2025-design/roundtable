@@ -1062,3 +1062,4 @@ p.rtv-told.rtv-told { display: grid; grid-template-columns: auto 1fr; gap: 11px;
 .rtv .rtv-round-b.writes::after { content: ''; position: absolute; top: 9px; inset-inline-end: 9px; width: 9px; height: 9px; border-radius: 50%; background: #ff5a4a; box-shadow: 0 0 0 2px #1b1d42; }
 .rtv .rtv-round-b.writes.on::after { box-shadow: 0 0 0 2px var(--lamp); }
 @media (max-width: 800px) { .rtv .rtv-stage:not(.mini):not(.watch) > footer { gap: 4px; padding: 5px; } .rtv .rtv-stage:not(.mini):not(.watch) > footer .grp { gap: 3px; } .rtv .rtv-stage:not(.mini) > footer .rtv-round-b { margin: 0; } .rtv .rtv-stage:not(.mini) > footer .rtv-round-b:not(.hang) { width: min(37px, calc((100vw - 88px) / 8)); } .rtv .rtv-stage:not(.mini) > footer .hang { width: 40px; } .rtv .rtv-round-b.writes::after { top: 5px; inset-inline-end: 4px; width: 8px; height: 8px; } }
+.rtv .rtv-realm .empty .rtv-btn { pointer-events: auto; margin-top: 12px; text-shadow: none; }

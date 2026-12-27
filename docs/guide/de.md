@@ -1,6 +1,6 @@
 # Round Table: die Anleitung
 
-Round Table bringt euch in Nextcloud an einen Tisch: mit Videoanrufen, Chat und kleinen Ritualen, die ein Treffen leichter machen. Diese Anleitung erklärt jede Funktion Schritt für Schritt. Du musst nicht alles lesen: Such dir heraus, was du gerade brauchst. Sie gilt für Version 0.33.5.
+Round Table bringt euch in Nextcloud an einen Tisch: mit Videoanrufen, Chat und kleinen Ritualen, die ein Treffen leichter machen. Diese Anleitung erklärt jede Funktion Schritt für Schritt. Du musst nicht alles lesen: Such dir heraus, was du gerade brauchst. Sie gilt für Version 0.33.6.
 
 ## Inhalt
 
