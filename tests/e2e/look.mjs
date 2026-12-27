@@ -16,7 +16,7 @@ const CORNER = [0.02, 0.05, 0.14, 0.3], FACE = [0.42, 0.25, 0.16, 0.3]
 await step('a template fills the plan', async () => {
 	await A.app('/'); await A.page.getByRole('button', { name: /Plan a meeting|Plan/ }).first().click()
 	await A.page.getByRole('button', { name: 'Decision' }).click()
-	must(/\b30\b/.test(await A.page.locator('.rtv-compose aside').innerText()), 'length'); must(await A.page.getByLabel('What is it about?').inputValue() === 'Decision', 'name')
+	must((await A.page.locator('.rtv-compose .rtv-min input').evaluateAll((l) => l.reduce((a, x) => a + +x.value, 0))) === 30, 'length'); must(await A.page.getByLabel('What is it about?').inputValue() === 'Decision', 'name')
 	await A.page.getByLabel('What is it about?').fill('Our own round'); await A.page.getByRole('button', { name: 'Keep as a template' }).click()
 	await A.page.locator('.pats .own button', { hasText: 'Our own round' }).waitFor(); await A.page.waitForTimeout(900); await shot(A, '90-templates')
 	await A.page.getByRole('button', { name: 'Remove Our own round' }).click(); await A.page.keyboard.press('Escape')
