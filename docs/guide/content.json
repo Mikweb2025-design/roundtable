@@ -1585,10 +1585,10 @@
 						"title": "Mitschrift",
 						"what": "Die App schreibt auf, was gesagt wird, mit Namen dazu. Daraus kann später ein Protokoll werden.",
 						"how": [
-							"Öffne **Mehr**, dann **Diese Besprechung**, dann **Aufschreiben, was gesagt wird**.",
+							"Tippe unten in der Leiste auf die Sprechblase mit den Zeilen: **Aufschreiben, was gesagt wird**. Ein roter Punkt zeigt, dass mitgeschrieben wird; danach blendet der Knopf die Untertitel ein und aus.",
 							"Mit **Mitschrift zeigen** liest du mit und kannst darin suchen.",
 							"Ist etwas falsch verstanden, verbesserst du deinen eigenen Satz mit **Berichtigen**.",
-							"Mit **Mitschrift beenden** hört das Mitschreiben auf; was schon dasteht, bleibt."
+							"Mit **Mehr**, **Diese Besprechung**, **Mitschrift beenden** hört das Mitschreiben auf; was schon dasteht, bleibt."
 						],
 						"good": [
 							"Das braucht eine Spracherkennung auf eurer Nextcloud. Fehlt sie, ist der Eintrag grau.",
@@ -1600,10 +1600,10 @@
 						"title": "Transcript",
 						"what": "The app writes down what is said, with the names. Meeting notes can be made from it later.",
 						"how": [
-							"Open **More**, then **This meeting**, then **Write down what is said**.",
+							"Press the speech bubble with the lines in the bar at the bottom: **Write down what is said**. A red dot shows that the transcript is running; after that the button shows and hides the captions.",
 							"With **Show the transcript** you read along and can search in it.",
 							"If something was misheard, you correct your own sentence with **Put it right**.",
-							"**Stop the transcript** ends the writing; what is already there stays."
+							"**More**, **This meeting**, **Stop the transcript** ends the writing; what is already there stays."
 						],
 						"good": [
 							"This needs speech recognition on your Nextcloud. Without it, the entry is grey.",

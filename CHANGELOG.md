@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.33.5
+- The button for the transcript is always in the bar of the call, also on the phone. One touch starts it; after that it shows and hides the captions, and a red dot says that it is running.
+
 ## 0.33.4
 
 **Translation**

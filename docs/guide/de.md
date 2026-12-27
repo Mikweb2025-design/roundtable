@@ -1,6 +1,6 @@
 # Round Table: die Anleitung
 
-Round Table bringt euch in Nextcloud an einen Tisch: mit Videoanrufen, Chat und kleinen Ritualen, die ein Treffen leichter machen. Diese Anleitung erklärt jede Funktion Schritt für Schritt. Du musst nicht alles lesen: Such dir heraus, was du gerade brauchst. Sie gilt für Version 0.33.3.
+Round Table bringt euch in Nextcloud an einen Tisch: mit Videoanrufen, Chat und kleinen Ritualen, die ein Treffen leichter machen. Diese Anleitung erklärt jede Funktion Schritt für Schritt. Du musst nicht alles lesen: Such dir heraus, was du gerade brauchst. Sie gilt für Version 0.33.5.
 
 ## Inhalt
 
@@ -927,10 +927,10 @@ Die App schreibt auf, was gesagt wird, mit Namen dazu. Daraus kann später ein P
 
 **So geht’s**
 
-1. Öffne **Mehr**, dann **Diese Besprechung**, dann **Aufschreiben, was gesagt wird**.
+1. Tippe unten in der Leiste auf die Sprechblase mit den Zeilen: **Aufschreiben, was gesagt wird**. Ein roter Punkt zeigt, dass mitgeschrieben wird; danach blendet der Knopf die Untertitel ein und aus.
 2. Mit **Mitschrift zeigen** liest du mit und kannst darin suchen.
 3. Ist etwas falsch verstanden, verbesserst du deinen eigenen Satz mit **Berichtigen**.
-4. Mit **Mitschrift beenden** hört das Mitschreiben auf; was schon dasteht, bleibt.
+4. Mit **Mehr**, **Diese Besprechung**, **Mitschrift beenden** hört das Mitschreiben auf; was schon dasteht, bleibt.
 
 **Gut zu wissen**
 

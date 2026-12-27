@@ -1,6 +1,6 @@
 # Round Table: the guide
 
-Round Table brings you together at one table in Nextcloud: with video calls, chat and small rituals that make a meeting easier. This guide explains every function step by step. You do not have to read it all: pick what you need right now. It is for version 0.33.3.
+Round Table brings you together at one table in Nextcloud: with video calls, chat and small rituals that make a meeting easier. This guide explains every function step by step. You do not have to read it all: pick what you need right now. It is for version 0.33.5.
 
 ## Contents
 
@@ -927,10 +927,10 @@ The app writes down what is said, with the names. Meeting notes can be made from
 
 **How to**
 
-1. Open **More**, then **This meeting**, then **Write down what is said**.
+1. Press the speech bubble with the lines in the bar at the bottom: **Write down what is said**. A red dot shows that the transcript is running; after that the button shows and hides the captions.
 2. With **Show the transcript** you read along and can search in it.
 3. If something was misheard, you correct your own sentence with **Put it right**.
-4. **Stop the transcript** ends the writing; what is already there stays.
+4. **More**, **This meeting**, **Stop the transcript** ends the writing; what is already there stays.
 
 **Good to know**
 
