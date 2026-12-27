@@ -63,7 +63,7 @@ export class Sfu implements Transport {
 	onLost: () => void = () => {}
 	/** The shared screen does not get through. */
 	onDark: () => void = () => {}
-	private tx(m: any) { if (this.ws.readyState === 1) this.ws.send(JSON.stringify(m)) }
+	private tx(m: any) { if (this.ws?.readyState === 1) this.ws.send(JSON.stringify(m)) }
 	private to(session: string, data: any) { this.tx({ type: 'message', message: { recipient: { type: 'session', sessionid: session }, data } }) }
 
 	private event(e: any) {

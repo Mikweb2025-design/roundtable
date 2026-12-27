@@ -768,7 +768,7 @@
   "Who does it?": "Wer macht es?",
   "Your browser can not translate this language.": "Dein Browser kann diese Sprache nicht übersetzen.",
   "I speak": "Ich spreche",
-  "Recognise it": "Erkennen",
+  "Several languages": "Mehrere Sprachen",
   "Ask about this meeting": "Frag etwas zu dieser Besprechung",
   "What did we decide?": "Was haben wir entschieden?",
   "What do I have to do?": "Was muss ich tun?",
@@ -1463,6 +1463,9 @@
   "Your camera stays off. This is how you appear once you switch it on.": "Deine Kamera bleibt aus. So sieht man dich, sobald du sie einschaltest.",
   "Come along": "Mitkommen",
   "Stay here": "Hier bleiben",
+  "Which language do you speak?": "Welche Sprache sprichst du?",
+  "Another language": "Andere Sprache",
+  "Several": "Mehrere",
   "Touch a word to have it explained": "Tippe auf ein Wort, um es erklärt zu bekommen",
   "Listening": "Hört zu",
   "How do you want to follow?": "Wie möchtest du folgen?",
@@ -1995,6 +1998,10 @@
   "_%n mail could not be sent. Copy the link and send it yourself._::_%n mails could not be sent. Copy the links and send them yourself._": [
    "%n Mail konnte nicht gesendet werden. Kopiere den Link und schicke ihn selbst.",
    "%n Mails konnten nicht gesendet werden. Kopiere die Links und schicke sie selbst."
+  ],
+  "_%n person has no mail address in Nextcloud and only gets a notification there._::_%n people have no mail address in Nextcloud and only get a notification there._": [
+   "%n Person hat in Nextcloud keine Mailadresse und bekommt nur dort eine Benachrichtigung.",
+   "%n Personen haben in Nextcloud keine Mailadresse und bekommen nur dort eine Benachrichtigung."
   ],
   "_You missed %n minute_::_You missed %n minutes_": [
    "Du hast %n Minute verpasst",

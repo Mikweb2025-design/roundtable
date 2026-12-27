@@ -110,11 +110,16 @@ class CastService {
 			}
 		} else {
 			$this->db->update('rtv_sessions', ['speaks' => 0], ['room_id' => $room['id']]);
-			$this->db->update('rtv_members', ['speaks' => 0], ['room_id' => $room['id'], 'speaks' => self::KEPT]);
-			$this->db->update('rtv_guests', ['speaks' => 0], ['room_id' => $room['id'], 'speaks' => self::KEPT]);
+			$this->forget($room);
 		}
 		$this->db->update('rtv_rooms', ['cast_on' => (int)$on], ['id' => $room['id']]);
 		$this->db->bump($room['id']);
+	}
+
+	/** Who only happened to talk when a call became a livestream has the word in that one, not in the next. */
+	public function forget(array $room): void {
+		$this->db->update('rtv_members', ['speaks' => 0], ['room_id' => $room['id'], 'speaks' => self::KEPT]);
+		$this->db->update('rtv_guests', ['speaks' => 0], ['room_id' => $room['id'], 'speaks' => self::KEPT]);
 	}
 
 	/**

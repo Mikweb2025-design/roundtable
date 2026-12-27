@@ -133,7 +133,7 @@ class MeetingService {
 				$this->media->parted($this->media->place($room['token'], $g));
 			}
 			$by = [];
-			foreach ($all ? [] : $in as $s) {
+			foreach ($all ? [] : ($this->call($room) !== null ? $gone : $in) as $s) { // also who listens without saying so
 				$by[$s['grp']][] = $s['sid'];
 			}
 			foreach ($by as $g => $sids) { // one letter for each table, however many leave it
@@ -190,6 +190,7 @@ class MeetingService {
 	/** Removes sessions that went silent and closes a call nobody is in any more. */
 	public function sweep(array $room): void {
 		$old = $this->db->all('rtv_sessions', ['room_id' => $room['id'], 'seen_at' => ['<', time() - RoomService::SESSION_TTL]]);
+		$old = array_values(array_filter($old, RoomService::silent(...)));
 		if ($old) {
 			$this->db->delete('rtv_sessions', ['id' => array_column($old, 'id')]);
 			$this->db->delete('rtv_signals', ['to_sid' => array_column($old, 'sid')]);
@@ -216,7 +217,8 @@ class MeetingService {
 			}
 			return;
 		}
-		if ($lost && $here && $this->cast->on($room) && $this->cast->live($room)) { // the audience is still there
+		// Also when somebody else goes in the meantime: it is still the speaker who is waited for.
+		if (($lost || $call['empty_at'] > 0) && $here && $this->cast->on($room) && $this->cast->live($room)) { // the audience is still there
 			if ($call['empty_at'] === 0) {
 				$this->db->update('rtv_calls', ['empty_at' => time()], ['id' => $call['id'], 'empty_at' => 0]);
 				return;
@@ -236,6 +238,7 @@ class MeetingService {
 		if ($this->db->update('rtv_calls', ['ended_at' => $now], ['id' => $call['id'], 'ended_at' => 0]) !== 1) {
 			return;
 		}
+		$this->cast->forget($room);
 		if ($this->cast->air($room, false)) {
 			try {
 				// Nobody stays in the hall unseen until the next stream.
@@ -304,7 +307,7 @@ class MeetingService {
 			return false;
 		}
 		// The last two may agree in the same moment; one of them says so.
-		if ($point['state'] === 'open' && $this->db->update('rtv_points', ['state' => 'settled'], ['id' => $point['id'], 'state' => 'open']) === 1) {
+		if ($point['state'] === 'open' && $this->db->update('rtv_points', ['state' => 'settled', 'started_at' => time()], ['id' => $point['id'], 'state' => 'open']) === 1) {
 			$this->rooms->system($room, $actor, 'settled', ['title' => $point['title'], 'minutes' => $point['minutes']]);
 			$this->reshape($room, $actor);
 		}
@@ -394,6 +397,7 @@ class MeetingService {
 			$told = $this->calendar->attendees($room);
 			$told = $this->calendar->change($room, null, true) ? $told : [];
 		}
+		$told = array_diff($told, [$this->rooms->hostMail($room)]); // the calendar does not write to its organiser
 		if ($room['guests'] === 1) { // whoever the calendar does not know was invited by us and hears it from us
 			$this->invites->off($room, array_filter($this->db->all('rtv_guests', ['room_id' => $room['id']]), fn ($g) => $g['rsvp'] !== 'no' && !in_array(strtolower($g['email']), $told, true)));
 		}

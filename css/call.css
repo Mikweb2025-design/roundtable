@@ -669,7 +669,7 @@
 .rtv .rtv-more .tiles3 button:disabled { opacity: .45; background: none; }
 .rtv-more .tiles3 .bad { --g: #ff8b7e; }
 .rtv-more .tiles3 .dot { position: absolute; top: 8px; inset-inline-start: calc(50% + 14px); }
-.rtv .rtv-more .guide { display: block; margin: 2px auto 0; padding: 6px 12px; min-height: 0; border: 0; border-radius: 10px; background: none; color: #ffd68a; font-size: 13.5px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; } .rtv-more .hint { margin: 8px 8px 2px; min-height: 20px; font-size: 14px; line-height: 1.4; text-align: center; color: #cfd1ee; }
+.rtv .rtv-more .guide { display: block; margin: 2px auto 0; padding: 6px 12px; min-height: 0; border: 0; border-radius: 10px; background: none; color: #ffd68a; font-size: 13.5px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; } .rtv-more .hint { margin: 8px 8px 2px; height: 40px; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 14px; line-height: 1.4; text-align: center; color: #cfd1ee; }
 .rtv :is(.rtv-viewb, .rtv-hornb) { flex: none; width: 46px; height: 46px; display: grid; place-items: center; margin-inline-start: auto; border-radius: 16px; background: #ffffff1c; color: #fff; }
 .rtv :is(.rtv-viewb, .rtv-hornb):is(:hover, [aria-expanded=true]) { background: var(--lamp); color: #2a1c00; }
 :is(.rtv-viewb, .rtv-hornb) svg { width: 23px; height: 23px; }
@@ -696,7 +696,7 @@
 .rtv .rtv-ptabs button:hover { color: #fff; }
 .rtv .rtv-ptabs [aria-selected=true]:is(button, :hover, :focus) { background: #ffffff24; color: #fff; }
 .rtv-ptabs .dot { position: static; display: inline-grid; margin-inline-start: 6px; }
-@media (max-width: 800px) { .rtv-more { bottom: 74px; } .rtv-more .tiles3 { grid-template-columns: repeat(3, minmax(0, 1fr)); max-height: 50vh; overflow-y: auto; } .rtv .rtv-more .tiles3 button { font-size: 13px; min-height: 100px; } .rtv .rtv-more .tabs button { font-size: 14px; } .rtv-views { top: 62px; inset-inline-end: 12px; } }
+@media (max-width: 800px) { .rtv-more { bottom: 74px; } .rtv-more .hint { height: 59px; -webkit-line-clamp: 3; } .rtv-more .tiles3 { grid-template-columns: repeat(3, minmax(0, 1fr)); max-height: 50vh; overflow-y: auto; } .rtv .rtv-more .tiles3 button { font-size: 13px; min-height: 100px; } .rtv .rtv-more .tabs button { font-size: 14px; } .rtv-views { top: 62px; inset-inline-end: 12px; } }
 @media (max-height: 560px) { .rtv-more .tiles3 { min-height: 0; max-height: calc(100vh - 230px); overflow-y: auto; } .rtv-views { max-height: calc(100vh - 90px); overflow-y: auto; } }
 .rtv-panel .rtv-chat article .b { background: #ffffff17; }
 .rtv-panel .rtv-chat article.mine .b { background: linear-gradient(#ffe2a6, #ffd07a); }
@@ -1052,3 +1052,8 @@ p.rtv-told.rtv-told { display: grid; grid-template-columns: auto 1fr; gap: 11px;
 .rtv .rtv-found .only button { margin-inline-start: auto; height: 32px !important; padding: 0 12px !important; border: 0; border-radius: 16px !important; background: none; color: #dfe0ff; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; } .rtv .rtv-found .only button:hover { background: #ffffff1f; } .rtv-found .only { flex-wrap: wrap; }
 .rtv-finder .auto { display: grid; gap: 10px; padding: 14px 18px; border-radius: 22px; background: #ffffff0f; box-shadow: inset 0 0 0 1px #ffffff1f; transition: background .3s, box-shadow .3s; } .rtv-finder .auto.on { background: linear-gradient(100deg, #ffb84a2e, #ffffff0d); box-shadow: inset 0 0 0 1.5px #ffc65c80; } .rtv-finder .auto p { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; font-size: 14px; color: #e6e6fb; } .rtv-finder .auto p > svg { flex: none; width: 18px; color: #ffc65c; } .rtv-finder .auto p > span { flex: 1; min-width: 180px; } .rtv-finder .auto .live i { width: 10px; height: 10px; border-radius: 50%; background: #55e0a5; animation: rtv-hears 1.8s infinite; } @keyframes rtv-hears { 0% { box-shadow: 0 0 0 0 #55e0a599; } 100% { box-shadow: 0 0 0 12px #55e0a500; } }
 @media (prefers-reduced-motion: reduce) { .rtv-finder .auto .live i { animation: none; } }
+
+/* What somebody speaks decides how well they are understood: asked once, over the captions. */
+.rtv-caps > .ask-tongue { position: absolute; bottom: calc(100% + 10px); inset-inline: 0; margin: auto; width: max-content; max-width: calc(100% - 8px); box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; padding: 10px 12px 10px 20px; border-radius: 26px; color: #fff; background: #14163af5; box-shadow: inset 0 0 0 1px #ffc65c66, 0 14px 40px #0008; animation: rtv-up .4s var(--ease); }
+.rtv .rtv-caps > .ask-tongue > b { max-width: none; font: 650 16px/1.3 var(--font-face); color: #fff; margin-inline-end: 6px; }
+.rtv .rtv-caps > .ask-tongue select { width: 170px; }

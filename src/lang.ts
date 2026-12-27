@@ -6,9 +6,10 @@ export const languages = () => CODES.map((c) => { let n = c; try { n = new Intl.
 const read = (k: string) => { try { return localStorage.getItem('roundtable.' + k) } catch { return null } }
 const write = (k: string, v: string) => { try { localStorage.setItem('roundtable.' + k, v) } catch { /* private window */ } }
 
-export const home = () => { const l = (navigator.language || 'en').slice(0, 2).toLowerCase(); return CODES.includes(l) ? l : 'en' }
+/** The language of this Nextcloud account: many have their browser in English and speak something else. */
+export const home = () => [document.documentElement.lang, navigator.language].map((l) => (l || '').slice(0, 2).toLowerCase()).find((l) => CODES.includes(l)) ?? 'en'
 /** Nothing chosen means: whatever is spoken is recognised. */
-export const mine = { get speak() { return read('speak') || '' }, set speak(v: string) { write('speak', v) }, get read() { return read('read') || '' }, set read(v: string) { write('read', v); if (v) write('readlast', v) },
+export const mine = { /** Whether this person was asked what they speak. */ get told() { return read('speak') !== null }, get speak() { return read('speak') || '' }, set speak(v: string) { write('speak', v) }, get read() { return read('read') || '' }, set read(v: string) { write('read', v); if (v) write('readlast', v) },
 	/** The language last read in, kept while one reads the original. */
 	get last() { return read('read') || read('readlast') || home() } }
 

@@ -244,14 +244,20 @@ class RoomController extends Base {
 		$this->jousts->settle($room, $this->meetings->call($room));
 		$call = $this->meetings->call($room);
 		$moments = array_reverse($this->db->all('rtv_moments', ['room_id' => $room['id']], 'id', true, 200));
+		$rounds = $this->db->all('rtv_rounds', ['room_id' => $room['id']], 'id', true, 20);
+		// The words of the running call, or of the last one that was written down.
+		$heard = $call !== null && $call['transcript'] > 0 ? $call : $this->db->one('rtv_calls', ['room_id' => $room['id'], 'transcript' => [1, 2]], 'id', true);
+		if (!$me->isMember()) { // what came out of earlier meetings is for members, like what was said in them
+			$latest = $this->db->one('rtv_calls', ['room_id' => $room['id']], 'id', true);
+			$shown = fn (array $x): bool => $x['actor'] === $me->id || ($x['call_id'] > 0 ? in_array($x['call_id'], [$latest['id'] ?? 0, $heard['id'] ?? 0], true) : $x['created_at'] >= ($latest['started_at'] ?? 0));
+			$moments = array_values(array_filter($moments, $shown));
+			$rounds = array_values(array_filter($rounds, $shown));
+		}
 		$seals = RiteService::seals($this->db, $moments);
 		$answers = [];
-		$rounds = $this->db->all('rtv_rounds', ['room_id' => $room['id']], 'id', true, 20);
 		foreach ($this->db->all('rtv_answers', ['round_id' => array_column($rounds, 'id')]) as $a) {
 			$answers[$a['round_id']][] = $a;
 		}
-		// The words of the running call, or of the last one that was written down.
-		$heard = $call !== null && $call['transcript'] > 0 ? $call : $this->db->one('rtv_calls', ['room_id' => $room['id'], 'transcript' => [1, 2]], 'id', true);
 		$last = $this->db->one('rtv_messages', ['room_id' => $room['id']], 'id', true);
 		$out = [
 			'now' => time(),
@@ -329,6 +335,10 @@ class RoomController extends Base {
 		return $this->answer(function () use ($token, $after, $inCall, $live, $read, $callId): array {
 			[$room, $me] = $this->access->enter($token, true, true);
 			$s = $me->session ?? throw new Refused('join_first', 401);
+			if ($s['admitted'] === RoomService::REFUSED) {
+				$this->db->delete('rtv_sessions', ['id' => $s['id']]);
+				throw new Refused('refused');
+			}
 			if ($s['admitted'] !== 1) {
 				$this->db->update('rtv_sessions', ['seen_at' => time()], ['id' => $s['id']]);
 				return ['now' => time(), 'admitted' => false];
@@ -396,7 +406,8 @@ class RoomController extends Base {
 			return ['now' => time(), 'admitted' => true, 'rev' => $fresh['rev'], 'called' => $called, 'tape' => $this->tapes->view($room, $me, $this->meetings->call($room)),
 				// Who has read how far. Among many people nobody needs to know.
 				'reads' => (object)(count($readers) > 60 ? [] : array_column(array_filter($readers, fn ($m) => $m['last_read'] > $m['from_id']), 'last_read', 'uid')), 'cast' => $this->cast->view($room, $me, $every, $this->cast->on($room) ? $this->meetings->call($room) : null),
-				'messages' => $after >= 0 && !($seat && !$me->isMember()) ? $this->rooms->messages($room, 100, $after) : [],
+				'messages' => $after >= 0 && !($seat && !$me->isMember()) ? array_values(array_filter($this->rooms->messages($room, 100, $after),
+					fn ($m) => $me->isMember() || !$m['thread'] || $m['at'] >= $s['joined_at'])) : [], // what stands in older threads a visitor has to be allowed to read
 				'signals' => array_map(fn ($g) => ['from' => $g['from_sid'], 'data' => json_decode($g['payload'], true)], $signals),
 				'sessions' => array_map(function ($x) use ($place, $me): array {
 					$l = json_decode($x['live'], true) ?: [];
@@ -455,7 +466,7 @@ class RoomController extends Base {
 				throw new Refused('long_message', 413);
 			}
 			$body = RoomService::clean($body, 8000);
-			if ($m['actor'] !== $me->id || $m['kind'] !== 'text' || $m['deleted'] || $body === '' || array_intersect_key(json_decode($m['meta'], true) ?: [], ['ask' => 1, 'well' => 1, 'list' => 1, 'seal' => 1]) !== []) { // nobody's answer may stand under another question
+			if ($m['actor'] !== $me->id || $m['kind'] !== 'text' || $m['deleted'] || $body === '' || array_intersect_key(json_decode($m['meta'], true) ?: [], ['ask' => 1, 'well' => 1, 'list' => 1, 'seal' => 1, 'forwarded' => 1]) !== []) { // nobody's answer may stand under another question
 				throw new Refused('not_yours');
 			}
 			if ($body === $m['body']) {
@@ -502,7 +513,7 @@ class RoomController extends Base {
 	public function react(string $token, int $id, string $emoji = ''): JSONResponse {
 		return $this->answer(function () use ($token, $id, $emoji): void {
 			[$room, $me] = $this->access->enter($token);
-			$this->access->owned('rtv_messages', $id, $room);
+			$this->access->reads($room, $me, $this->access->owned('rtv_messages', $id, $room));
 			if ($emoji === '' || mb_strlen($emoji) > 8 || preg_match('/[<>&"\'\sA-Za-z0-9]/', $emoji)) {
 				throw new Refused('bad_emoji', 400);
 			}
@@ -725,19 +736,20 @@ class RoomController extends Base {
 			foreach ($new as $uid) {
 				$this->rooms->join($room, $uid);
 			}
+			$bad = $mute = 0;
 			if ($new) {
 				$this->rooms->parted($room['id'], [], $new);
 				$this->rooms->system($room, $me, 'added', ['names' => array_map(fn ($u) => $this->rooms->name($u), array_slice($new, 0, 20)), 'count' => count($new)]);
 				$this->notifier->send($new, 'added', $room, ['by' => $me->uid, 'chat' => ($room['hear'] ?? '') === 'all'], 'invite');
-				$this->rooms->invite($room, (string)$me->uid, $new, []);
+				$bad = $this->rooms->invite($room, (string)$me->uid, $new, []);
+				$mute = $this->rooms->mute($new);
 				$this->db->bump($room['id']);
 			}
-			$bad = 0;
 			if ($mails) {
-				$bad = $this->rooms->inviteGuests($room, (string)$me->uid, $mails);
+				$bad += $this->rooms->inviteGuests($room, (string)$me->uid, $mails);
 				$this->db->bump($room['id']);
 			}
-			return ['added' => count($new), 'invited' => count($mails), 'unsent' => $bad];
+			return ['added' => count($new), 'invited' => count($mails) + count($new) - $mute, 'unsent' => $bad, 'mute' => $mute];
 		});
 	}
 
@@ -821,7 +833,8 @@ class RoomController extends Base {
 		return $this->answer(function () use ($token, $sid, $yes): void {
 			[$room] = $this->access->moderator($token);
 			$w = ['room_id' => $room['id'], 'sid' => $sid, 'admitted' => 0];
-			$yes ? $this->db->update('rtv_sessions', ['admitted' => 1], $w) : $this->db->delete('rtv_sessions', $w);
+			// Sent away is something else than gone quiet: the page is told, and does not knock again by itself.
+			$this->db->update('rtv_sessions', ['admitted' => $yes ? 1 : RoomService::REFUSED], $w);
 			$this->db->bump($room['id']);
 		});
 	}

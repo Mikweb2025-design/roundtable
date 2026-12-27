@@ -16,6 +16,10 @@ use OCP\Security\ISecureRandom;
 
 class RoomService {
 	public const SESSION_TTL = 40;
+	/** Whoever waits at the door has the page in the background, where a browser wakes it only once a minute. */
+	public const DOOR_TTL = 150;
+	/** `admitted` of somebody who was sent away and has not been told yet */
+	public const REFUSED = 2;
 	public const ALPHABET = 'abcdefghijkmnpqrstuvwxyz23456789';
 
 	/** @var array<string,string> */
@@ -127,20 +131,24 @@ class RoomService {
 			return $id;
 		});
 		$guests = $this->outside->add($room, $uid, $mails, empty($in['cast']) ? [] : array_map('strval', array_keys($more)));
-		$to = $this->addresses($room, $uid, $members, $guests);
+		$to = $this->addresses($room, $members, $guests);
 		$told = false;
 		if ($start && !empty($in['calendar'])) {
-			$ref = $this->calendar->create($uid, $room, $this->link($room), $to);
+			[$rest, $own] = $this->apart($room, $to);
+			$ref = $this->calendar->create($uid, $room, $this->link($room), $rest);
 			if ($ref !== null) {
 				[$room['cal_uri'], $room['cal_object']] = $ref;
 				$this->db->update('rtv_rooms', ['cal_uri' => $ref[0], 'cal_object' => $ref[1]], ['id' => $room['id']]);
 				// Without an address of the host the calendar can not invite anybody.
 				$told = (bool)$this->users->get($uid)?->getEMailAddress();
-				$told && $this->noted($room, $guests);
+				if ($told) {
+					$this->noted($room, $guests);
+					$own && $this->invites->send($room, $this->link($room), $uid, $own);
+				}
 			}
 		}
 		if (!$told && ($guests || !empty($in['mail']))) {
-			$this->invites->send($room, $this->link($room), $uid, empty($in['mail']) ? $this->addresses($room, $uid, [], $guests) : $to);
+			$this->invites->send($room, $this->link($room), $uid, empty($in['mail']) ? $this->addresses($room, [], $guests) : $to);
 		}
 		$this->system($room, new Actor($uid, $this->name($uid), $uid, 'owner'), 'created');
 		if (empty($in['quiet'])) {
@@ -152,9 +160,9 @@ class RoomService {
 	/**
 	 * @param string[] $uids
 	 * @param list<array> $guests
-	 * @return list<array{email:string,name:string,uid:string,guest?:int}> each address once, without the host
+	 * @return list<array{email:string,name:string,uid:string,guest?:int}> each address once
 	 */
-	private function addresses(array $room, string $host, array $uids, array $guests): array {
+	private function addresses(array $room, array $uids, array $guests): array {
 		$out = [];
 		foreach ($uids as $u) {
 			$mail = $this->users->get($u)?->getEMailAddress();
@@ -165,8 +173,26 @@ class RoomService {
 		foreach ($guests as $g) {
 			$out[$g['email']] ??= $this->outside->letter($g);
 		}
-		unset($out[strtolower((string)$this->users->get($host)?->getEMailAddress())]);
 		return array_values($out);
+	}
+
+	/**
+	 * Two accounts may share one address. The calendar never writes to its organiser, so the other one is written to directly.
+	 * @return array{0:list<array>,1:list<array>} those for the calendar, and those with the address of the organiser
+	 */
+	private function apart(array $room, array $to): array {
+		$mail = $this->hostMail($room);
+		$is = fn (array $t): bool => $mail !== '' && strtolower($t['email']) === $mail;
+		return [array_values(array_filter($to, fn ($t) => !$is($t))), array_values(array_filter($to, $is))];
+	}
+
+	public function hostMail(array $room): string {
+		return strtolower((string)$this->users->get($room['owner'])?->getEMailAddress());
+	}
+
+	/** How many of them no mail can reach, because their account has no address. */
+	public function mute(array $uids): int {
+		return count(array_filter($uids, fn ($u) => !$this->users->get($u)?->getEMailAddress()));
 	}
 
 	/** @return string[] */
@@ -184,7 +210,13 @@ class RoomService {
 
 	/** Mails people the way into a room that exists already: through the calendar if it has an event, otherwise directly. */
 	public function invite(array $room, string $by, array $uids, array $guests): int {
-		$to = $this->addresses($room, $by, $uids, $guests);
+		[$to, $own] = $this->apart($room, $this->addresses($room, $uids, $guests));
+		if ($own) {
+			$mails = array_map('strtolower', array_column($own, 'email'));
+			return $this->invites->send($room, $this->link($room), $by, $own)
+				+ $this->invite($room, $by, array_values(array_filter($uids, fn ($u) => !in_array(strtolower((string)$this->users->get($u)?->getEMailAddress()), $mails, true))),
+					array_values(array_filter($guests, fn ($g) => !in_array($g['email'], $mails, true))));
+		}
 		$known = $guests && $room['cal_object'] !== '' ? $this->calendar->attendees($room) : [];
 		$twice = array_values(array_filter($guests, fn ($g) => in_array($g['email'], $known, true)));
 		if ($twice) { // the calendar would not write to them a second time
@@ -195,16 +227,16 @@ class RoomService {
 		if ($to && !($room['cal_object'] !== '' && $room['state'] === 'open' && ($room['starts_at'] > time() || $room['kind'] === 'space') && $this->calendar->invite($room, $to))) {
 			return $this->invites->send($room, $this->link($room), $by, $to);
 		}
-		return $this->noted($room, $guests);
+		$this->noted($room, $guests);
+		return $to ? count(array_intersect(array_map('strtolower', array_column($to, 'email')), $this->calendar->unsent($room))) : 0;
 	}
 
-	/** The calendar has written to them; whether the mail left stands in the event. @return int how many it did not reach */
-	private function noted(array $room, array $guests): int {
+	/** The calendar has written to them; whether the mail left stands in the event. */
+	private function noted(array $room, array $guests): void {
 		$bad = $guests ? $this->calendar->unsent($room) : [];
 		foreach ($guests as $g) {
 			$this->db->update('rtv_guests', in_array($g['email'], $bad, true) ? ['post' => 'failed'] : ['post' => 'cal', 'sent_at' => time()], ['id' => $g['id']]);
 		}
-		return count(array_intersect(array_column($guests, 'email'), $bad));
 	}
 
 	/** Opens the door for people from outside and writes to them. @param array<string,string> $mails name by address @return int how many mails could not be sent */
@@ -289,7 +321,12 @@ class RoomService {
 
 	/** @return list<array> sessions seen lately */
 	public function sessions(array $room): array {
-		return $this->db->all('rtv_sessions', ['room_id' => $room['id'], 'seen_at' => ['>', time() - self::SESSION_TTL]]);
+		$here = $this->db->all('rtv_sessions', ['room_id' => $room['id'], 'seen_at' => ['>', time() - self::DOOR_TTL]]);
+		return array_values(array_filter($here, fn ($s) => $s['admitted'] !== self::REFUSED && !self::silent($s)));
+	}
+
+	public static function silent(array $session): bool {
+		return $session['seen_at'] <= time() - ($session['admitted'] === 1 ? self::SESSION_TTL : self::DOOR_TTL);
 	}
 
 	public function messageView(array $m, array $reacts = []): array {

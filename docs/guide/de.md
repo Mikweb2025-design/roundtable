@@ -1,6 +1,6 @@
 # Round Table: die Anleitung
 
-Round Table bringt euch in Nextcloud an einen Tisch: mit Videoanrufen, Chat und kleinen Ritualen, die ein Treffen leichter machen. Diese Anleitung erklärt jede Funktion Schritt für Schritt. Du musst nicht alles lesen: Such dir heraus, was du gerade brauchst. Sie gilt für Version 0.33.0.
+Round Table bringt euch in Nextcloud an einen Tisch: mit Videoanrufen, Chat und kleinen Ritualen, die ein Treffen leichter machen. Diese Anleitung erklärt jede Funktion Schritt für Schritt. Du musst nicht alles lesen: Such dir heraus, was du gerade brauchst. Sie gilt für Version 0.33.3.
 
 ## Inhalt
 
@@ -579,13 +579,15 @@ Du liest mit, was gesagt wird, auf Wunsch in deiner Sprache. Du kannst es dir au
 **So geht’s**
 
 1. Öffne **Mehr**, dann **Nur für dich**, dann **Untertitel und Übersetzung**.
-2. Wähle **Original**, **Übersetzt** oder **Vorgelesen**.
-3. Stell daneben die Sprache ein, in der du lesen oder hören willst.
-4. Beim Vorlesen wählst du unter **Stimme**, wer liest.
-5. Verstehst du ein Wort nicht, berühre es, und es wird dir erklärt.
+2. Beim ersten Mal wirst du gefragt, welche Sprache du sprichst. Ändern kannst du das jederzeit neben den Untertiteln unter **Ich spreche**.
+3. Wähle **Original**, **Übersetzt** oder **Vorgelesen**.
+4. Stell daneben die Sprache ein, in der du lesen oder hören willst.
+5. Beim Vorlesen wählst du unter **Stimme**, wer liest.
+6. Verstehst du ein Wort nicht, berühre es, und es wird dir erklärt.
 
 **Gut zu wissen**
 
+- Mit einer fest gewählten Sprache wird am genauesten mitgeschrieben. **Mehrere Sprachen** ist für alle, die im Gespräch wechseln.
 - Das braucht eine Spracherkennung auf eurer Nextcloud. Fehlt sie, fehlt auch der Eintrag.
 - Untertitel schalten das Mitschreiben für alle ein. Gäste sehen sie nur, wenn schon mitgeschrieben wird.
 - Worterklärungen brauchen einen KI-Dienst, und nur du siehst sie. Beim Vorlesen helfen Kopfhörer.

@@ -475,7 +475,6 @@
  "%s invites you to a video call.": "%s ti invita a una videochiamata.",
  "You need no account and no program, only a browser.": "Non ti serve un account né un programma, basta un browser.",
  "The room has a password. Ask %s for it.": "La stanza ha una password. Chiedila a %s.",
- "Recognise it": "Riconoscila da sola",
  "Languages": "Lingue",
  "Captions": "Sottotitoli",
  "Show the captions": "Mostra i sottotitoli",
@@ -2081,5 +2080,13 @@
  "It is listening for the documents you mention.": "Sta ascoltando quali documenti nominate.",
  "On: it comes up while you talk about it. Look for it or switch it off here. Key F.": "Attivo: compare mentre ne parlate. Cercalo o disattivalo qui. Tasto F.",
  "Off: no file comes up by itself. Look for it or switch it on here. Key F.": "Spento: nessun file compare da solo. Cercalo o attivalo qui. Tasto F.",
- "Not everything could be handed over. There may be too little space on this device.": "Non è stato possibile passare tutto. Forse su questo dispositivo manca spazio."
+ "Not everything could be handed over. There may be too little space on this device.": "Non è stato possibile passare tutto. Forse su questo dispositivo manca spazio.",
+ "_%n person has no mail address in Nextcloud and only gets a notification there._::_%n people have no mail address in Nextcloud and only get a notification there._": [
+  "%n persona non ha un indirizzo mail in Nextcloud e riceve solo una notifica lì.",
+  "%n persone non hanno un indirizzo mail in Nextcloud e ricevono solo una notifica lì."
+ ],
+ "Which language do you speak?": "Che lingua parli?",
+ "Another language": "Altra lingua",
+ "Several": "Più lingue",
+ "Several languages": "Più lingue"
 }

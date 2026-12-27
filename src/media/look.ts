@@ -77,7 +77,7 @@ export const loadLook = (): Look => {
 }
 export const saveLook = (l: Look) => { current = l; try { localStorage.setItem('roundtable.look', JSON.stringify(l)) } catch { /* private window */ } }
 let kept = ''
-export const ownPicture = () => { try { return localStorage.getItem('roundtable.picture') || kept } catch { return kept } }
+export const ownPicture = () => { try { return kept || localStorage.getItem('roundtable.picture') || '' } catch { return kept } }
 /** The picture stays on this computer, made small enough to be kept. */
 export async function keepPicture(f: Blob) {
 	const b = await pixels(f), c = document.createElement('canvas'), k = Math.max(1280 / b.width, 720 / b.height)

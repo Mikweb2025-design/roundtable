@@ -22,6 +22,7 @@ class Ai {
 	public function __construct(
 		private IAppConfig $config,
 		private IClientService $http,
+		private \OCP\ICacheFactory $caches,
 	) {
 	}
 
@@ -147,7 +148,15 @@ class Ai {
 		return $body;
 	}
 
-	public function hear(#[\SensitiveParameter] array $a, #[\SensitiveParameter] string $sound, string $ext, string $lang, string $hint = '', int $timeout = 25): string {
+	/** Services that name a language write it out. */
+	private const NAMES = ['german' => 'de', 'english' => 'en', 'italian' => 'it', 'french' => 'fr', 'spanish' => 'es', 'castilian' => 'es', 'portuguese' => 'pt', 'dutch' => 'nl', 'polish' => 'pl', 'czech' => 'cs', 'slovak' => 'sk', 'hungarian' => 'hu', 'romanian' => 'ro',
+		'bulgarian' => 'bg', 'croatian' => 'hr', 'slovenian' => 'sl', 'danish' => 'da', 'swedish' => 'sv', 'norwegian' => 'no', 'finnish' => 'fi', 'turkish' => 'tr', 'greek' => 'el', 'ukrainian' => 'uk', 'russian' => 'ru', 'arabic' => 'ar', 'hebrew' => 'he', 'hindi' => 'hi',
+		'vietnamese' => 'vi', 'indonesian' => 'id', 'thai' => 'th', 'japanese' => 'ja', 'korean' => 'ko', 'chinese' => 'zh'];
+	/** @var array<string,bool> services that only give the bare text */
+	private array $bare = [];
+
+	/** @return array{text:string,lang:string,sure:?float} the language it was recognised in, and how sure the service is (0 is best); both empty when it does not tell */
+	public function hear(#[\SensitiveParameter] array $a, #[\SensitiveParameter] string $sound, string $ext, string $lang, string $hint = '', int $timeout = 25): array {
 		$parts = [['name' => 'model', 'contents' => $a['speech']], ['name' => 'file', 'contents' => $sound, 'filename' => 'speech.' . $ext]];
 		if ($lang !== '') {
 			$parts[] = ['name' => 'language', 'contents' => $lang];
@@ -155,7 +164,28 @@ class Ai {
 		if ($hint !== '') {
 			$parts[] = ['name' => 'prompt', 'contents' => $hint]; // names and topics, so that they are spelled right
 		}
-		return (string)($this->ask($a, 'POST', '/audio/transcriptions', ['multipart' => $parts], $timeout)['text'] ?? '');
+		$cache = $this->caches->createDistributed('roundtable-bare');
+		$which = md5($a['id'] . $a['url'] . $a['speech']);
+		$r = null;
+		if (!($this->bare[$which] ??= (bool)$cache->get($which))) {
+			try {
+				$r = $this->ask($a, 'POST', '/audio/transcriptions', ['multipart' => [...$parts, ['name' => 'response_format', 'contents' => 'verbose_json']]], $timeout);
+			} catch (\RuntimeException $e) {
+				if (!preg_match('/answered 4(00|15|22)/', $e->getMessage())) {
+					throw $e;
+				}
+			}
+		}
+		if ($r === null) {
+			$r = $this->ask($a, 'POST', '/audio/transcriptions', ['multipart' => $parts], $timeout);
+			if (!$this->bare[$which]) { // it understood that: so it was the longer answer it does not know
+				$this->bare[$which] = true;
+				$cache->set($which, 1, 86400);
+			}
+		}
+		$sure = array_column(is_array($r['segments'] ?? null) ? $r['segments'] : [], 'avg_logprob');
+		$is = strtolower((string)($r['language'] ?? ''));
+		return ['text' => (string)($r['text'] ?? ''), 'lang' => self::NAMES[$is] ?? (preg_match('/^[a-z]{2,3}$/', $is) ? $is : ''), 'sure' => $sure ? array_sum($sure) / count($sure) : null];
 	}
 
 	public function write(#[\SensitiveParameter] array $a, string $task, #[\SensitiveParameter] string $text, int $timeout = 60, int $room = 0): string {

@@ -1,6 +1,6 @@
 # Round Table: the guide
 
-Round Table brings you together at one table in Nextcloud: with video calls, chat and small rituals that make a meeting easier. This guide explains every function step by step. You do not have to read it all: pick what you need right now. It is for version 0.33.0.
+Round Table brings you together at one table in Nextcloud: with video calls, chat and small rituals that make a meeting easier. This guide explains every function step by step. You do not have to read it all: pick what you need right now. It is for version 0.33.3.
 
 ## Contents
 
@@ -579,13 +579,15 @@ You read along with what is said, in your own language if you like. You can also
 **How to**
 
 1. Open **More**, then **Just for you**, then **Captions and translation**.
-2. Choose **Original**, **Translated** or **Read aloud**.
-3. Beside it, set the language in which you want to read or listen.
-4. When it is read aloud, choose under **Voice** who reads.
-5. If you do not know a word, touch it, and it is explained to you.
+2. The first time you are asked which language you speak. You can change it at any time beside the captions, under **I speak**.
+3. Choose **Original**, **Translated** or **Read aloud**.
+4. Beside it, set the language in which you want to read or listen.
+5. When it is read aloud, choose under **Voice** who reads.
+6. If you do not know a word, touch it, and it is explained to you.
 
 **Good to know**
 
+- The transcript is most accurate with one fixed language. **Several languages** is for people who switch while talking.
 - This needs speech recognition on your Nextcloud. Without it, the entry is missing.
 - Captions start the transcript for everybody. Guests see them only when the transcript is already on.
 - Explaining words needs an AI service, and only you see it. Headphones help when it is read aloud.

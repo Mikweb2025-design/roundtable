@@ -82,7 +82,8 @@ export class Scribe {
 			// The network may be gone for a while. The server knows a piece it has already, and where it belongs.
 			const again = async (until: number, pause = 2000): Promise<Heard> => {
 				try { return await soon(this.send(piece), 45000) } catch (e: any) {
-					if ((e?.status && e.status < 500) || Date.now() > until) throw e
+					// 401: away for so long that the place at the table was given up; it is taken again in a moment.
+					if ((e?.status && e.status < 500 && e.status !== 401) || Date.now() > until) throw e
 					await new Promise<void>((ok) => { const go = () => { clearTimeout(i); removeEventListener('online', go); ok() }, i = setTimeout(go, pause); addEventListener('online', go) })
 					return again(until, Math.min(10000, pause * 1.6))
 				}

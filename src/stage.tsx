@@ -7,7 +7,7 @@ import { GaugeAsk, GaugeView, useGauge } from './gauge'
 import { Pointers } from './point'
 import { PulseAsk, PulseBar, usePulse } from './pulse'
 import { GroupBar, Groups } from './groups'
-import { asker, canTranslate, languages, mine as tongue, prepare, useReading } from './lang'
+import { asker, canTranslate, home, languages, mine as tongue, prepare, useReading } from './lang'
 import { useBoard } from './board'
 import { Lamp, Told, useTape } from './tape'
 import { PollAsk, PollView, Questions, usePoll, useQuestions } from './votes'
@@ -408,6 +408,9 @@ export function Stage({ call, conn, s, mini, expand, leave }: { call: Call, conn
 	useEffect(() => { call.onParty = (sid) => { const el = stage.current, b = el?.querySelector(`[data-voice="${sid}"]`)?.getBoundingClientRect(); if (el && b && !mini) burst(el, (b.left + b.width / 2) / el.clientWidth, (b.top + b.height / 2) / el.clientHeight) }; return () => { call.onParty = () => {} } }, [mini])
 	// The wall leans a little towards the pointer, which gives it depth.
 	const lean = (e: MouseEvent) => { if (mode !== 'wall') return; const el = stage.current!; el.style.setProperty('--mx', (e.clientX / el.clientWidth - 0.5).toFixed(3)); el.style.setProperty('--my', (e.clientY / el.clientHeight - 0.5).toFixed(3)) }
+	const [ownTongue, setOwnTongue] = useState(tongue.speak), [chosen, setChosen] = useState(tongue.told)
+	const speakIn = (l: string) => { tongue.speak = l; setOwnTongue(l); setChosen(true) }, tongueName = (c: string) => languages().find((l) => l.code === c)?.name ?? c
+	useEffect(() => { setOwnTongue(tongue.speak); setChosen(tongue.told) }, [panel])
 	const turn = (on: boolean) => attempt(() => conn.act('POST', '/transcript', { on }))
 	const readIn = (v: string) => {
 		tongue.read = v; if (!v) interpreter.stop()
@@ -507,11 +510,14 @@ export function Stage({ call, conn, s, mini, expand, leave }: { call: Call, conn
 			{gauge.g && !asking && <GaugeView x={gauge} conn={conn} all={all} />}
 			<SilentRound conn={conn} s={s} open={ask} close={() => setAsk(false)} />
 			{writing && caps && panel !== 'said' && <section class="rtv-caps" aria-label={t('Captions')}>
+				{!chosen && call.writeMe && conn.sid && !cast?.seat && <div class="ask-tongue" role="group" aria-label={t('Which language do you speak?')}><b>{t('Which language do you speak?')}</b>{[...new Set([home(), ...s.speech.lines.slice(-20).map((l) => l.lang ?? '')])].filter(Boolean).slice(0, 2).map((c) => <button class="rtv-btn s go" key={c} onClick={() => speakIn(c)}>{tongueName(c)}</button>)}
+					<select aria-label={t('Another language')} value="" onChange={(e) => speakIn(e.currentTarget.value)}><option value="" disabled>{t('Another language')}</option>{languages().map((l) => <option key={l.code} value={l.code}>{l.name}</option>)}</select><button class="rtv-btn s" onClick={() => speakIn('')}>{t('Several')}</button></div>}
 				<div class="lines" aria-live="polite">{said.slice(-2).map((l) => { const x = reading(l), who = all.find((p) => ('sid' in l ? p.sid === l.sid : p.name === l.name)); return <p key={l.key} class={(l.end ? '' : 'now') + (who && interpreter.speaks === who.sid ? ' aloud' : '')}><Avatar id={who?.actor ?? ''} name={l.name} size={34} /><b>{l.name}</b><span dir="auto" class={s.speech.ai ? 'ask' : ''} title={s.speech.ai ? t('Touch a word to have it explained') : undefined} onClick={(e) => { const word = s.speech.ai ? wordAt(e) : ''; if (word) setRune({ word, body: x || l.body }) }}>{tail(x || l.body).split(' ').map((w, i) => <i key={i} style={{ '--i': i % 6 } as any}>{w} </i>)}</span>{x && <small dir="auto">{tail(l.body)}</small>}</p> })}
 					{said.length === 0 && (call.writeMe && mic ? <p class="ear" data-voice={conn.sid}><em /><em /><em /><em /><em />{s.speech.waiting ? t('Being written down …') : t('Listening')}</p> : <p class="ear">{t('What is said appears here.')}</p>)}</div>
 				{follow && hint && <small class="hint">{hint}</small>}
 				<div class="how"><div class="pick">{canTranslate(s.speech) && <div class="rtv-seg dark" role="radiogroup" aria-label={t('How do you want to follow?')}>{([['', 'quote', t('Original'), t('Captions as they were said')], ['read', 'lang', t('Translated'), t('Only captions, in your language')], ...(canSpeak() || s.speech.say?.length ? [['voice', 'ear', t('Read aloud'), t('Captions in your language, and a voice that reads them to you')]] : [])] as string[][]).map(([k, ic, l, tip]) => <button key={k} role="radio" aria-checked={follow === k} title={tip} onClick={() => choose(k)}><Icon name={ic} />{l}</button>)}</div>}
 					<button class="rtv-ib" aria-label={t('Close the captions')} title={t('Close the captions')} onClick={() => setCaps(false)}><Icon name="x" /></button></div>
+					{follow !== 'voice' && !cast?.seat && <label><span>{t('I speak')}</span><select aria-label={t('I speak')} value={ownTongue} onChange={(e) => speakIn(e.currentTarget.value)}><option value="">{t('Several languages')}</option>{languages().map((l) => <option key={l.code} value={l.code}>{l.name}</option>)}</select></label>}
 					{follow && <label><span>{t('into')}</span><select aria-label={t('I read')} value={tongue.read} onChange={(e) => readIn(e.currentTarget.value)}>{languages().map((l) => <option key={l.code} value={l.code}>{l.name}</option>)}</select></label>}{follow === 'voice' && <VoicePick to={tongue.read} voice={interpreter} has={s.speech.say ?? []} />}</div></section>}
 			{moments.length > 0 && !panel && !kind && !merlin.hit && !finder.hit && !board.open && <div class={'rtv-last ' + moments[moments.length - 1].kind} key={moments[moments.length - 1].id}><Icon name={kindOf(moments[moments.length - 1].kind).icon} /><span><small>{kindOf(moments[moments.length - 1].kind).label}</small>{moments[moments.length - 1].body}{moments[moments.length - 1].kind === 'decision' && !moments[moments.length - 1].sealed && conn.member && !split && all.length > 1 && !s.call?.seal && <button class="rtv-btn s" onClick={() => attempt(() => conn.act('POST', '/seal', { id: moments[moments.length - 1].id }))}><Icon name="seal" />{t('Seal it together')}</button>}</span></div>}
 			{kind && <div class="rtv-mark"><button class="rtv-ib x" aria-label={t('Close')} onClick={() => setKind('')}><Icon name="x" /></button><Marker conn={conn} s={s} kind={kind} setKind={setKind} /></div>}

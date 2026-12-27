@@ -108,7 +108,7 @@ export function Forward({ m, album, conn, close, done = close }: { m: Message, a
 }
 
 /** Only words, which their author may still change. */
-const words = (m: Message) => !m.meta || Object.keys(m.meta).every((k) => k === 'quiet' || k === 'forwarded')
+const words = (m: Message) => !m.meta || Object.keys(m.meta).every((k) => k === 'quiet') // forwarded words stand under the name of somebody else
 const phrases = () => api<string[]>('GET', '/phrases')
 const keepPhrases = (what: { add?: string, drop?: string }) => api<string[]>('PUT', '/phrases', what)
 
@@ -329,7 +329,7 @@ function Write({ conn, s, thread = 0, reply, setReply, edit, setEdit, sent, take
 					{ icon: 'cal', label: t('Plan a meeting'), run: () => window.dispatchEvent(new CustomEvent('rtv-plan', { detail: conn.token })) },
 					!text.trim() && s.speech.ai && s.messages.some((m) => m.kind === 'text' && !m.deleted) && { icon: 'spark', label: t('Suggest an answer'), run: suggest },
 					!text.trim() && { icon: 'quote', label: t('My phrases'), run: () => { setText('/'); ta.current?.focus() } },
-					!!text.trim() && { icon: 'clock', label: t('Send later'), run: () => setPop('later') },
+					!!text.trim() && !full && { icon: 'clock', label: t('Send later'), run: () => setPop('later') },
 					!!text.trim() && !full && { icon: 'mute', label: t('Send without a sound'), run: quietly },
 					!!text.trim() && !asking && { icon: 'quote', label: t('Keep as a phrase'), run: () => keepAll({ add: text.trim() }, t('Kept. Type / to find it again.')) }]} />}
 				<input ref={up} class="any" type="file" multiple hidden onChange={(e) => { put(e.currentTarget.files); e.currentTarget.value = '' }} />
@@ -357,7 +357,7 @@ function Write({ conn, s, thread = 0, reply, setReply, edit, setEdit, sent, take
 				: <button class="rtv-ib send" aria-label={t('Send')} disabled={packing || (!text.trim() && !full)}><Icon name="send" /></button>}</>}
 	</form>{/* Outside of it: a button in there would send what is being written. */}
 		{pop === 'files' && <FilePicker onClose={() => setPop('')} onPick={(ids) => { const to = reply?.id ?? 0; setPop(''); setReply?.(null); sent(); const album = Math.random().toString(36).slice(2, 12).padEnd(8, '0'); attempt(async () => { try { for (let i = 0; i < ids.length; i++) await conn.api('POST', '/files', { fileId: ids[i], thread, album, n: i, replyTo: i ? 0 : to }) } finally { conn.poke(); await conn.refresh() } }) }} />}
-		{pop === 'well' && <Later get={() => import('./well').then((x) => x.Dig)} conn={conn} thread={thread} first={text.trim().slice(0, 500)} close={() => setPop('')} done={() => { setPop(''); setText(''); sent() }} />}
+		{pop === 'well' && <Later get={() => import('./well').then((x) => x.Dig)} conn={conn} thread={thread} first={text.trim().slice(0, 500)} close={() => setPop('')} done={() => { setPop(''); if (text.trim().length <= 500) { setText(''); sent() } }} />}
 		{pop === 'ask' && <AskForm conn={conn} thread={thread} first={text.trim()} close={() => setPop('')} done={() => { setPop(''); setText(''); sent() }} />}
 		{pop === 'list' && <Later get={() => import('./chatplus').then((x) => x.ListForm)} conn={conn} thread={thread} first={text.trim()} close={() => setPop('')} done={() => { setPop(''); setText(''); sent() }} />}
 		{pop === 'seal' && <Later get={() => import('./chatplus').then((x) => x.SealPicker)} close={() => setPop('')} pick={(k: string) => { const to = reply ?? null; setPop(''); setReply?.(null); sent(); void speak(SEALS.find((x) => x[0] === k)![1], to, { seal: k }) }} />}

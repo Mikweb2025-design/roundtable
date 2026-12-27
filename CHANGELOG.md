@@ -1,5 +1,42 @@
 # Changelog
 
+## 0.33.3
+
+**Transcript and captions**
+- When a call is written down, everybody is asked once which language they speak. The choice stands beside the captions and can be changed at any time; "Several languages" is there for people who switch.
+- With several languages, a different one only counts when the speech service is clearly surer of it. Before, short German sentences were taken for Russian, Arabic or Czech and written down as nonsense.
+- The first guess is the language of the Nextcloud account, no longer that of the browser.
+- Names of all members are known to the recognition, also of those who are not in the call.
+- Coughs and mumbling the service only guessed at are left out.
+
+**Invitations**
+- Two accounts with the same mail address: whoever shares the address of the organiser got no invitation by mail, and nobody was told. They are written to now, also when they are called off.
+- Adding people says how many of them have no mail address in Nextcloud, and how many mails could not be sent.
+
+**At the door**
+- Whoever waits outside and loses the network, or has the page in the background, knocks again by themselves. Since 0.33.2 they were told they had not been let in.
+
+**Privacy**
+- Visitors no longer receive the decisions, tasks and round answers of earlier meetings, nor older answers in threads through a crafted request.
+- In a conversation between two people, neither can rewrite what the other said in the transcript or delete what the other wrote down.
+- Whoever is taken out of a room is cut off at the media server, also when they did not show up as being in the call.
+- A forwarded message can no longer be changed under the name of its author. Writing down decisions and tasks has a limit per minute.
+
+**In a call**
+- "Mute everyone" also counts for somebody who is filming an answer at that moment: their microphone stays off afterwards.
+- "Back in a moment" disappears when the person is back, even if that word got lost.
+- Two people letting the same empty chair speak at once no longer start the video twice.
+- Who only happened to talk when a call became a livestream is not on stage in the next one. The stream keeps waiting for its speaker when somebody else leaves meanwhile.
+- A sentence spoken during a network failure of up to a minute is written down. A recording with a gap says so.
+- A media server address the browser rejects no longer keeps everybody out of the call.
+
+**Also**
+- The menu of a call no longer trembles under the mouse when the explanations below it have different lengths.
+- Two pictures of the board saved within one minute are two files; the second one replaced the first.
+- "Send later" is not offered while photos are attached, because only the words would have been sent. The wishing well keeps a draft that is too long for it.
+- Topics agreed before a meeting stand in the notes of that meeting only.
+- "Do not disturb" with an end also ends after a short failure of the server.
+
 ## 0.33.2
 Security
 - Visitors could read the beginning of older messages by answering them. Now they can only answer what they are shown

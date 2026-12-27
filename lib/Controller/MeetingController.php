@@ -14,6 +14,7 @@ use OCA\RoundTable\Service\Db;
 use OCA\RoundTable\Service\MeetingService;
 use OCA\RoundTable\Service\MinutesService;
 use OCA\RoundTable\Service\RoomService;
+use OCP\AppFramework\Http\Attribute\AnonRateLimit;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\PublicPage;
 use OCP\AppFramework\Http\Attribute\UserRateLimit;
@@ -72,6 +73,9 @@ class MeetingController extends Base {
 					throw new Refused('moderators_only');
 				}
 				$set['state'] = $in['state'];
+				if ($in['state'] === 'settled' && $p['state'] !== 'settled') {
+					$set['started_at'] = time(); // for the notes: which meeting it was settled for
+				}
 			}
 			if (isset($in['move'])) {
 				$all = array_column($this->meetings->points($room), 'id');
@@ -125,6 +129,8 @@ class MeetingController extends Base {
 	}
 
 	#[PublicPage]
+	#[AnonRateLimit(limit: 30, period: 60)]
+	#[UserRateLimit(limit: 60, period: 60)]
 	public function moment(string $token, string $kind = '', string $body = '', string $assignee = '', string $due = ''): JSONResponse {
 		return $this->answer(function () use ($token, $kind, $body, $assignee, $due): void {
 			[$room, $me] = $this->access->enter($token);
@@ -137,7 +143,8 @@ class MeetingController extends Base {
 		return $this->answer(function () use ($token, $id): void {
 			[$room, $me] = $this->access->enter($token);
 			$m = $this->access->owned('rtv_moments', $id, $room);
-			if ($m['actor'] !== $me->id && !$me->isModerator()) {
+			// Between two people nobody is in charge of what the other has written down.
+			if ($m['actor'] !== $me->id && (!$me->isModerator() || $room['kind'] === 'direct')) {
 				throw new Refused('not_yours');
 			}
 			if ($m['sealed'] > 0 && !$me->isModerator()) {

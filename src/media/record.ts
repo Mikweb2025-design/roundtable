@@ -186,7 +186,7 @@ export class Film {
 		const why = reel.bad
 		if (reel !== this.reel) { this.torn ||= !!why; return } // an earlier part: the one that runs now is not concerned
 		// The server has closed this one, for instance because nothing came for a long time: begin a new one.
-		if (why === 'tape_over' || why === 'tape_gap') this.renew(); else this.onEnd()
+		if (why === 'tape_over' || why === 'tape_gap') { this.torn = true; this.renew() } else this.onEnd()
 	}
 
 	/** Goes on in a new film: this one is long enough, or the network is gone and memory is not endless. */

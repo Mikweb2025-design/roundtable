@@ -66,6 +66,7 @@ export class Call {
 	whisperers = new Set<string>()
 	private ice: RTCIceServer[] = []
 	private whAt = new Map<string, number>()
+	private goneAt = new Map<string, number>()
 	onOver: () => void = () => {}
 	/** 0 is the main room. */
 	group = 0
@@ -170,9 +171,11 @@ export class Call {
 		t.onData = (from, d) => {
 			if (!this.heard(from, d.k)) return
 			if (d.k === 'poke') this.conn.soon()
+			if (d.k === 'away' && d.on) this.goneAt.set(from, Date.now())
 			if (d.k === 'away' && this.away.has(from) !== !!d.on) { if (d.on) this.away.add(from); else this.away.delete(from); this.conn.emit() }
 			if (d.k === 'wh' && d.on) this.whAt.set(from, Date.now())
 			if (d.k === 'mute' && this.whisper?.talk && this.conn.sessions.find((s) => s.sid === from && this.isModerator(s.actor))) this.whisper.was = false // counts for the time after the whisper
+			if (d.k === 'mute' && this.held && this.conn.sessions.find((s) => s.sid === from && this.isModerator(s.actor))) this.held.was = false // and after the film
 			if (d.k === 'wh' && this.whisperers.has(from) !== !!d.on) { if (d.on) this.whisperers.add(from); else this.whisperers.delete(from); this.conn.emit() }
 			if (d.k === 'place' && isPlace(d.b)) { this.place = { from, back: d.b }; this.conn.emit() }
 			if (d.k === 'bye') { this.conn.left(from); this.sync(); this.conn.soon() }
@@ -377,6 +380,13 @@ export class Call {
 	react(e: string) { this.transport?.send({ k: 'react', e }); this.fly(e, this.conn.sid) }
 	/** Whether this participant runs the meeting. */
 	leads(sid: string) { const s = this.conn.sessions.find((x) => x.sid === sid); return !!s && this.isModerator(s.actor) }
+	private held: { was: boolean } | null = null
+	/** Off while something is filmed for one person only. Gives back the way to have it on again, unless a moderator has muted everybody meanwhile. */
+	aside() {
+		const h = this.held = { was: true }
+		void this.setMic(false)
+		return () => { if (this.held === h) this.held = null; if (h.was && this.conn.inCall && !this.whisper?.talk) void this.setMic(true) }
+	}
 	muteAll() { this.transport?.send({ k: 'mute' }) }
 
 	/** Opens a line to one person. The own voice leaves the room before anything else happens. */
@@ -498,6 +508,8 @@ export class Call {
 		// One's own voice belongs to it: an answer without its question is hard to follow.
 		if (!this.seat) this.rewind.tick(want, this.speaking, this.conn.sessions, this.beat)
 		if (this.whisper && this.beat % 10 === 0) { const w = this.whisper; if (!this.conn.sessions.some((s) => s.sid === w.sid && s.inCall && (s.group ?? 0) === this.group)) this.hangWhisper(false); else w.line.update([w.sid]) }
+		// It is said again every five seconds; whoever says nothing any more is back, and that word did not reach me.
+		if (this.beat % 40 === 0) for (const s of this.away) if (s !== this.conn.sid && Date.now() - (this.goneAt.get(s) ?? 0) > 13000) { this.away.delete(s); this.conn.emit() }
 		if (this.beat % 40 === 0) { if (this.whisper?.talk) this.transport?.send({ k: 'wh', on: true }); for (const s of this.whisperers) if (!this.conn.sessions.some((x) => x.sid === s && x.inCall) || (s !== this.conn.sid && Date.now() - (this.whAt.get(s) ?? 0) > 10000)) { this.whisperers.delete(s); this.conn.emit() } }
 		const write = !!this.conn.state?.call?.transcript && this.writeMe && !this.group && !this.chair
 		if (write && !this.scribe && this.conn.callId) {

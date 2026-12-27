@@ -981,12 +981,14 @@
 						"what": "Du liest mit, was gesagt wird, auf Wunsch in deiner Sprache. Du kannst es dir auch vorlesen lassen.",
 						"how": [
 							"Öffne **Mehr**, dann **Nur für dich**, dann **Untertitel und Übersetzung**.",
+							"Beim ersten Mal wirst du gefragt, welche Sprache du sprichst. Ändern kannst du das jederzeit neben den Untertiteln unter **Ich spreche**.",
 							"Wähle **Original**, **Übersetzt** oder **Vorgelesen**.",
 							"Stell daneben die Sprache ein, in der du lesen oder hören willst.",
 							"Beim Vorlesen wählst du unter **Stimme**, wer liest.",
 							"Verstehst du ein Wort nicht, berühre es, und es wird dir erklärt."
 						],
 						"good": [
+							"Mit einer fest gewählten Sprache wird am genauesten mitgeschrieben. **Mehrere Sprachen** ist für alle, die im Gespräch wechseln.",
 							"Das braucht eine Spracherkennung auf eurer Nextcloud. Fehlt sie, fehlt auch der Eintrag.",
 							"Untertitel schalten das Mitschreiben für alle ein. Gäste sehen sie nur, wenn schon mitgeschrieben wird.",
 							"Worterklärungen brauchen einen KI-Dienst, und nur du siehst sie. Beim Vorlesen helfen Kopfhörer."
@@ -997,12 +999,14 @@
 						"what": "You read along with what is said, in your own language if you like. You can also have it read to you.",
 						"how": [
 							"Open **More**, then **Just for you**, then **Captions and translation**.",
+							"The first time you are asked which language you speak. You can change it at any time beside the captions, under **I speak**.",
 							"Choose **Original**, **Translated** or **Read aloud**.",
 							"Beside it, set the language in which you want to read or listen.",
 							"When it is read aloud, choose under **Voice** who reads.",
 							"If you do not know a word, touch it, and it is explained to you."
 						],
 						"good": [
+							"The transcript is most accurate with one fixed language. **Several languages** is for people who switch while talking.",
 							"This needs speech recognition on your Nextcloud. Without it, the entry is missing.",
 							"Captions start the transcript for everybody. Guests see them only when the transcript is already on.",
 							"Explaining words needs an AI service, and only you see it. Headphones help when it is read aloud."

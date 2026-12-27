@@ -37,6 +37,14 @@ try {
 	await api(A, 'POST', `/r/${tk}/members`, { members: ['sofia'] }); ok('later colleague too', await until(() => mails().some((m) => m.to === 'sofia@example.test' && m.text.includes(tk))))
 	await dav('DELETE', mine[0]); ok('deleting the event calls the meeting off', (await st()).room.state === 'cancelled')
 
+	// Two accounts with one address: the calendar does not write to its organiser, so we do.
+	occ('user:setting', 'jonas', 'settings', 'email', 'anna@example.test')
+	try {
+		clear(); const late = await api(A, 'POST', `/r/${tk}/members`, { members: ['jonas'] }); ok('a colleague with my own address is mailed too', await until(() => mails().some((m) => m.to === 'anna@example.test' && m.text.includes(tk))), JSON.stringify([late, mails().map((m) => m.to)]))
+		clear(); const own = await api(A, 'POST', '/rooms', { name: 'One address', kind: 'meeting', start: t0, calendar: true, mail: true, members: ['jonas', 'marco'] }); await P.waitForTimeout(2500)
+		ok('also when the meeting is planned, one mail each', mails().filter((m) => m.text.includes(own.token)).map((m) => m.to).sort().join() === 'anna@example.test,marco@example.test', mails().map((m) => m.to).join()); await api(A, 'DELETE', '/r/' + own.token)
+		occ('user:setting', 'lena', 'settings', 'email', '--delete'); const none = await api(A, 'POST', `/r/${tk}/members`, { members: ['lena'] }); ok('and it is said who has no address', none.mute === 1 && none.unsent === 0, JSON.stringify(none))
+	} finally { occ('user:setting', 'jonas', 'settings', 'email', 'jonas@example.test'); occ('user:setting', 'lena', 'settings', 'email', 'lena@example.test') }
 	clear(); const r2 = await api(A, 'POST', '/rooms', { name: 'Room without event', kind: 'space', members: ['marco'], emails: ['new@outside.test'], mail: true })
 	const m2 = await until(() => { const l = mails(); return l.length >= 2 ? l : null }) ?? mails(); ok('room without event is mailed directly', m2.length === 2 && m2.every((m) => m.text.includes(r2.token)), m2.map((m) => `${m.to}: ${m.subject}`).join(' | '))
 	clear(); const r3 = await api(A, 'POST', '/rooms', { name: 'Planned in Round Table', kind: 'meeting', start: t0, calendar: true, mail: true, members: ['marco'], emails: ['x@outside.test'], points: [{ title: 'Seeds', minutes: 15 }] })

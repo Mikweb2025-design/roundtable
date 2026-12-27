@@ -43,6 +43,8 @@ class SpeechService {
 		'task' => 'task|to-?do|action item|aufgabe|compito|da fare|tâche|tarea|tarefa|taak',
 		'question' => 'open question|offene frage|domanda aperta|question ouverte|pregunta abierta',
 	];
+	/** Below that a service has only guessed at a mumble. Nothing is better than nonsense. */
+	private const GUESSED = -1.25;
 	/** Said and readable. Those with sound left are still to be heard again by the thorough recognition. */
 	private const READABLE = ['ok', 'draft', 'better'];
 	/** @var array<string,bool> */
@@ -145,7 +147,7 @@ class SpeechService {
 		}
 		$sound = $f->getContent();
 		try {
-			$text = $this->listen($sound, self::kind($sound), $uid, '', '')[0];
+			$text = $this->listen($sound, self::kind($sound), $uid, '', substr($this->system->getUserValue($uid, 'core', 'lang', ''), 0, 2))[0];
 		} catch (Refused $e) {
 			throw $e;
 		} catch (\Throwable $e) {
@@ -160,7 +162,7 @@ class SpeechService {
 	}
 
 	/** @return array{0:string,1:string} the text and its language */
-	private function listen(string $sound, string $ext, string $uid, string $lang, string $before, bool $draft = false): array {
+	private function listen(string $sound, string $ext, string $uid, string $lang, string $before, bool $draft = false, int $seconds = 9): array {
 		$own = $this->ai->forSpeech();
 		if ($own !== null) {
 			// A service that hangs must not hold on to all of Nextcloud: drafts leave it alone for a moment.
@@ -171,7 +173,7 @@ class SpeechService {
 			$t0 = microtime(true);
 			for ($try = 0; ; $try++) {
 				try {
-					$heard = $this->ai->hear($own, $sound, $ext, $lang, $this->hint, $draft ? 8 : 25);
+					$heard = $this->understand($own, $sound, $ext, $lang, $before, $seconds, $draft ? 8 : 25);
 					break;
 				} catch (\RuntimeException $e) {
 					$slow = microtime(true) - $t0 > 4;
@@ -184,9 +186,10 @@ class SpeechService {
 					usleep(800000); // busy for a moment: a finished sentence gets a second chance
 				}
 			}
-			$text = $this->unprompted($this->sane($heard));
-			return [$text, $lang ?: (Tongue::guess($text) ?: $before)];
+			$text = $heard['sure'] !== null && $heard['sure'] < self::GUESSED ? '' : $this->unprompted($this->sane($heard['text']));
+			return [$text, $lang ?: ($heard['lang'] ?: (Tongue::guess($text) ?: $before))];
 		}
+		$lang = $lang ?: ($seconds < 3 ? $before : ''); // a word or two are not enough to recognise a language
 		$p = $this->quick() ?? throw new Refused('no_speech', 409);
 		$base = '/appdata_' . $this->system->getSystemValueString('instanceid') . '/roundtable';
 		foreach ([$base, $base . '/live'] as $d) {
@@ -210,6 +213,33 @@ class SpeechService {
 		}
 		$text = $this->sane($text);
 		return [$text, $lang ?: (Tongue::guess($text) ?: $before)];
+	}
+
+	/**
+	 * Recognition alone takes a short German sentence for Russian or Urdu, and then writes nonsense. So another language than the one this
+	 * person speaks only counts when the service is clearly more certain of it than of theirs, after hearing the sentence in both.
+	 * @return array{text:string,lang:string,sure:?float}
+	 */
+	private function understand(array $own, string $sound, string $ext, string $lang, string $before, int $seconds, int $timeout): array {
+		if ($lang !== '') {
+			return ['lang' => $lang] + $this->ai->hear($own, $sound, $ext, $lang, $this->hint, $timeout);
+		}
+		$free = $before !== '' && $seconds < 2 ? null : $this->ai->hear($own, $sound, $ext, '', $this->hint, $timeout);
+		if ($free !== null && ($before === '' || $free['lang'] === $before || ($free['lang'] === '' && $seconds >= 3))) {
+			return $free;
+		}
+		$known = ['lang' => $before] + $this->ai->hear($own, $sound, $ext, $before, $this->hint, $timeout);
+		if ($free !== null && self::other($free, $known)) {
+			return $free;
+		}
+		return ['lang' => Tongue::guess($known['text']) ?: $before] + $known;
+	}
+
+	public static function other(array $free, array $known): bool {
+		// Told a wrong language, it often writes the same words all the same: then only the name of the language is in question.
+		$same = similar_text(mb_strtolower($free['text']), mb_strtolower($known['text']), $like) > 0 && $like > 85;
+		return $free['lang'] !== '' && $free['sure'] !== null && $free['sure'] > -0.6 && ($same || $free['sure'] > ($known['sure'] ?? -9) + 0.15)
+			&& in_array(Tongue::guess($free['text']), ['', $free['lang']], true);
 	}
 
 	/** Sound that nobody will ask for again: a service that never answered, or a request that was cut off. */
@@ -252,14 +282,17 @@ class SpeechService {
 	}
 
 	private function hint(array $room, array $call): string {
-		$people = array_slice(json_decode((string)$call['people'], true) ?: [], 0, 20);
+		// Also of those who are not here: they are the ones that are talked about.
+		$all = array_map(fn ($m) => $this->rooms->name($m['uid']), $this->db->all('rtv_members', ['room_id' => $room['id']], 'id', false, 30));
+		$people = array_slice(array_values(array_unique(array_map(fn ($n) => mb_strtoupper(mb_substr((string)$n, 0, 1)) . mb_substr((string)$n, 1), [...(json_decode((string)$call['people'], true) ?: []), ...$all]))), 0, 25);
 		$topics = array_slice(array_column($this->db->all('rtv_points', ['room_id' => $room['id']], 'ord'), 'title'), 0, 15);
 		return mb_substr(implode('. ', array_filter([implode(', ', $people), implode(', ', $topics), $room['name']])), 0, 500) . '.';
 	}
 
 	/** The language somebody was last understood in, else the one of their browser. */
 	private function before(int $callId, Actor $actor, string $home): string {
-		$last = $this->db->all('rtv_lines', ['call_id' => $callId, 'actor' => $actor->id, 'state' => self::READABLE], 'at', true, 1)[0]['lang'] ?? '';
+		$said = array_filter($this->db->all('rtv_lines', ['call_id' => $callId, 'actor' => $actor->id, 'state' => self::READABLE], 'at', true, 8), fn ($l) => (string)$l['body'] !== '');
+		$last = (string)(array_values($said)[0]['lang'] ?? '');
 		return $last ?: (preg_match('/^[a-z]{2,3}$/', $home) ? $home : '');
 	}
 
@@ -279,8 +312,7 @@ class SpeechService {
 		}
 		$before = $this->before($call['id'], $actor, $home);
 		try {
-			// A word or two are not enough to recognise a language.
-			[$text, $is] = $this->listen((string)file_get_contents($up['tmp_name']), $ext, $actor->isMember() ? $actor->uid : $room['owner'], $lang ?: ($seconds < 3 ? $before : ''), $before, true);
+			[$text, $is] = $this->listen((string)file_get_contents($up['tmp_name']), $ext, $actor->isMember() ? $actor->uid : $room['owner'], $lang, $before, true, $seconds);
 		} catch (\Throwable $e) {
 			$this->logger->info('Round Table could not write captions', ['app' => 'roundtable', 'exception' => $e]);
 			throw new Refused('no_speech', 409);
@@ -493,7 +525,7 @@ class SpeechService {
 		if ($quick) {
 			ignore_user_abort(true);
 			try {
-				[$text, $is] = $this->listen((string)file_get_contents($up['tmp_name']), $ext, $uid, $lang ?: ($seconds < 3 ? $before : ''), $before);
+				[$text, $is] = $this->listen((string)file_get_contents($up['tmp_name']), $ext, $uid, $lang, $before, false, $seconds);
 				$text = self::noise($text, $seconds) ? '' : $text;
 				$this->db->update('rtv_lines', ['lang' => $is], ['id' => $line]);
 				if ($text === '' || !$this->thorough()) {
@@ -627,7 +659,7 @@ class SpeechService {
 
 	/** Who spoke, or a moderator, puts right what was misheard. The transcript file follows. */
 	public function correct(array $room, Actor $actor, array $line, string $body): void {
-		if ($line['actor'] !== $actor->id && !$actor->isModerator()) {
+		if ($line['actor'] !== $actor->id && (!$actor->isModerator() || $room['kind'] === 'direct')) { // between two people nobody is in charge of the other's words
 			throw new Refused('not_yours');
 		}
 		// What a person has written is not touched by a machine again.

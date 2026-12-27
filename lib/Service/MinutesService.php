@@ -73,7 +73,9 @@ class MinutesService {
 		$zone = $this->zone($forUid);
 		$moments = $this->db->all('rtv_moments', ['room_id' => $room['id'], 'call_id' => $call['id'] ?? 0]);
 		// What an earlier call dealt with is not part of this one.
-		$points = array_values(array_filter($this->db->all('rtv_points', ['room_id' => $room['id']], 'ord'), fn ($p) => $p['state'] !== 'done' || !$call || self::discussed($p, $call)));
+		$points = array_values(array_filter($this->db->all('rtv_points', ['room_id' => $room['id']], 'ord'), fn ($p) => !$call || match ($p['state']) {
+			'done' => self::discussed($p, $call), 'settled' => $this->settledFor($p, $call), default => true,
+		}));
 		$label = ['decision' => $l->t('Decision'), 'task' => $l->t('Task'), 'question' => $l->t('Open question'), 'note' => $l->t('Note')];
 		$seals = RiteService::seals($this->db, $moments);
 		$text = function (array $m) use ($label, $seals, $l): string {
@@ -179,6 +181,13 @@ class MinutesService {
 	/** Whether a topic was on the table in this very call. Rooms are used again and again, their old topics stay. */
 	public static function discussed(array $p, array $call): bool {
 		return $p['state'] === 'active' || ($p['state'] === 'done' && $p['started_at'] + $p['spent'] >= $call['started_at'] && ($call['ended_at'] === 0 || $p['started_at'] <= $call['ended_at']));
+	}
+
+	/** What was agreed beforehand belongs to the next meeting that gets notes, not to every one after it. */
+	private function settledFor(array $p, array $call): bool {
+		$at = $p['started_at'] ?: (int)max([0, ...array_column($this->db->all('rtv_stances', ['point_id' => $p['id']]), 'updated_at')]);
+		$before = $this->db->all('rtv_calls', ['room_id' => $call['room_id'], 'id' => ['<', $call['id']], 'minutes_file' => ['>', 0]], 'id', true, 1)[0] ?? null;
+		return ($at === 0 || $at > ($before['ended_at'] ?? 0)) && ($call['ended_at'] === 0 || $at <= $call['ended_at']);
 	}
 
 	/** @param list<string> $names */

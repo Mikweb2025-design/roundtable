@@ -507,10 +507,10 @@ export class RoomConn {
 			if (key === 'join_first' && this.member) {
 				// The laptop slept too long: come back quietly with a new session. Not as a visitor, if somebody took this person out meanwhile.
 				if (await this.arrive().catch(() => null) === false) { this.admitted = false; this.shut = true; this.sid = ''; keep(this.token, null) }
-			} else if (key === 'join_first' && boot().uid && !this.came.invite && this.admitted) {
-				// The laptop slept too long: come back quietly with a new session. Whoever was sent away at the door does not knock again by themselves.
-				await this.open(this.came.name, this.came.password).catch((e) => { if (e instanceof ApiError && ['bad_password', 'not_found', 'name_missing'].includes(e.key)) { this.admitted = false; this.shut = true; this.sid = '' } })
-			} else if (key === 'join_first' && this.admitted) {
+			} else if (key === 'join_first' && (!this.admitted || (boot().uid && !this.came.invite))) {
+				// The laptop slept too long: come back quietly with a new session, or knock again. Whoever was sent away at the door has been told so (`refused`).
+				await this.open(this.came.name, this.came.password, this.came.invite).catch((e) => { if (e instanceof ApiError && ['bad_password', 'not_found', 'name_missing'].includes(e.key)) { this.admitted = false; this.shut = true; this.sid = '' } })
+			} else if (key === 'join_first') {
 				// A visitor comes back the same way only while the invitation stands.
 				const { name, invite } = this.came, known = invite && await call('POST', `/r/${this.token}/info`, { invite }).then((i) => !!i.known, () => null)
 				if (known) await this.open(name, '', invite).catch(() => {})
@@ -518,7 +518,7 @@ export class RoomConn {
 			}
 			if (key !== this.error) { this.error = key; this.emit() }
 			// Deleted, taken out, or signed out: asking on and on changes nothing.
-			if (key === 'not_found' || key === 'signed_out') { this.over = true; keep(this.token, null); this.busy = false; this.emit(); return }
+			if (key === 'not_found' || key === 'signed_out' || key === 'refused') { this.over = true; keep(this.token, null); this.busy = false; this.emit(); return }
 		}
 		this.busy = false
 		if (this.closed) return

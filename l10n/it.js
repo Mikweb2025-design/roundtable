@@ -769,7 +769,7 @@ OC.L10N.register(
     "Who does it?": "Chi lo fa?",
     "Your browser can not translate this language.": "Il tuo browser non sa tradurre questa lingua.",
     "I speak": "Io parlo",
-    "Recognise it": "Riconoscila da sola",
+    "Several languages": "Più lingue",
     "Ask about this meeting": "Chiedi qualcosa su questa riunione",
     "What did we decide?": "Cosa abbiamo deciso?",
     "What do I have to do?": "Cosa devo fare?",
@@ -1464,6 +1464,9 @@ OC.L10N.register(
     "Your camera stays off. This is how you appear once you switch it on.": "La videocamera resta spenta. Apparirai così quando la accendi.",
     "Come along": "Vengo anch'io",
     "Stay here": "Resto qui",
+    "Which language do you speak?": "Che lingua parli?",
+    "Another language": "Altra lingua",
+    "Several": "Più lingue",
     "Touch a word to have it explained": "Tocca una parola per fartela spiegare",
     "Listening": "In ascolto",
     "How do you want to follow?": "Come vuoi seguire?",
@@ -1996,6 +1999,10 @@ OC.L10N.register(
     "_%n mail could not be sent. Copy the link and send it yourself._::_%n mails could not be sent. Copy the links and send them yourself._": [
         "%n mail non è partita. Copia il link e mandalo tu.",
         "%n mail non sono partite. Copia i link e mandali tu."
+    ],
+    "_%n person has no mail address in Nextcloud and only gets a notification there._::_%n people have no mail address in Nextcloud and only get a notification there._": [
+        "%n persona non ha un indirizzo mail in Nextcloud e riceve solo una notifica lì.",
+        "%n persone non hanno un indirizzo mail in Nextcloud e ricevono solo una notifica lì."
     ],
     "_You missed %n minute_::_You missed %n minutes_": [
         "Ti sei perso %n minuto",

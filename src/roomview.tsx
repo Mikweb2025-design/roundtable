@@ -87,7 +87,7 @@ export function MomentRow({ m, conn, me }: { m: Moment, conn: RoomConn, me: stri
 		{m.kind === 'decision' && !m.replaced && conn.member && conn.inCall && conn.state?.realm.can && conn.state.call && !conn.state.call.groups && (!conn.state.call.knight || conn.state.call.knight.state === 'done') && !conn.mirrored && <button class="rtv-btn s" onClick={() => attempt(() => conn.act('POST', '/knight', { moment: m.id }))}><Icon name="knight" />{t('Challenge')}</button>}
 		{m.kind === 'decision' && !m.replaced && conn.member && conn.inCall && conn.state?.call && !conn.state.call.groups && (conn.state.call.people.length > 1) && !conn.mirrored && (!conn.state.call.knight || conn.state.call.knight.state === 'done') && <button class="rtv-btn s" onClick={() => attempt(() => conn.act('POST', '/mirror', { moment: m.id }))}><Icon name="mirror" />{t('Same for all?')}</button>}
 		{m.kind === 'decision' && !m.replaced && conn.member && !conn.state?.cast && <WellButton m={m} conn={conn} />}
-		{((m.actor === me && !m.sealed) || conn.moderator) && <button class="rtv-ib" aria-label={t('Delete')} onClick={() => attempt(() => conn.act('DELETE', `/moments/${m.id}`))}><Icon name="x" /></button>}</li>
+		{((m.actor === me && !m.sealed) || (conn.moderator && (m.actor === me || conn.state?.room.kind !== 'direct'))) && <button class="rtv-ib" aria-label={t('Delete')} onClick={() => attempt(() => conn.act('DELETE', `/moments/${m.id}`))}><Icon name="x" /></button>}</li>
 }
 
 /** Writes a decision, task, question or note while the talk goes on. */
@@ -111,7 +111,7 @@ export function Reads({ s, read, set, speak }: { s: State, read: string, set: (v
 		if (v) for (const f of from) prepare(f, v).catch(() => { if (!s.speech.tr) toast(t('Your browser can not translate this language.')) })
 	}
 	return <div class="rtv-reads">
-		{speak && <label><span>{t('I speak')}</span><select value={said} onChange={(e) => { mine.speak = e.currentTarget.value; setSaid(mine.speak) }}><option value="">{t('Recognise it')}</option>{all.map((l) => <option key={l.code} value={l.code}>{l.name}</option>)}</select></label>}
+		{speak && <label><span>{t('I speak')}</span><select value={said} onChange={(e) => { mine.speak = e.currentTarget.value; setSaid(mine.speak) }}><option value="">{t('Several languages')}</option>{all.map((l) => <option key={l.code} value={l.code}>{l.name}</option>)}</select></label>}
 		{canTranslate(s.speech) && <label><span>{t('I read')}</span><select value={read} onChange={(e) => choose(e.currentTarget.value)}><option value="">{t('As it was said')}</option>{all.map((l) => <option key={l.code} value={l.code}>{l.name}</option>)}</select></label>}
 	</div>
 }
@@ -167,7 +167,7 @@ export function Transcript({ conn, s, live }: { conn: RoomConn, s: State, live?:
 		{x.lines.length > 5 && <input type="search" value={q} placeholder={t('Search in what was said')} aria-label={t('Search in what was said')} onInput={(e) => setQ(e.currentTarget.value)} />}
 		{x.lines.length === 0 && now.length === 0 && <p class="none">{x.waiting ? t('Being written down …') : t('Nothing was said yet.')}</p>}
 		<ol ref={box}>{lines.map((l, i) => { const same = lines[i - 1]?.actor === l.actor && l.at - lines[i - 1].at < 60; return <li key={l.id} class={same ? 'same' : ''}>{!same && <><Avatar id={l.actor} name={l.name} size={28} /><header><b>{l.name}</b><time>{time(l.at)}</time></header></>}{fix === l.id ? <form onSubmit={(e) => { e.preventDefault(); void attempt(async () => { await conn.act('PUT', `/lines/${l.id}`, { body: text }); setFix(0) }) }}><input ref={focus} value={text} aria-label={t('What was really said')} onInput={(e) => setText(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Escape') setFix(0) }} /><button class="rtv-ib" aria-label={t('Save')}><Icon name="check" /></button></form>
-			: <p dir="auto">{shown(l) || l.body}{shown(l) && <small>{l.body}</small>}{(l.actor === s.me.id || conn.moderator) && <button class="fix" aria-label={t('Put it right')} title={t('Put it right')} onClick={() => { setFix(l.id); setText(l.body) }}><Icon name="edit" /></button>}</p>}</li> })}
+			: <p dir="auto">{shown(l) || l.body}{shown(l) && <small>{l.body}</small>}{(l.actor === s.me.id || (conn.moderator && s.room.kind !== 'direct')) && <button class="fix" aria-label={t('Put it right')} title={t('Put it right')} onClick={() => { setFix(l.id); setText(l.body) }}><Icon name="edit" /></button>}</p>}</li> })}
 			{!q && now.map((c) => { const p = conn.sessions.find((y) => y.sid === c.sid); return <li key={c.sid + c.n} class="now"><Avatar id={p?.actor ?? ''} name={p?.name ?? ''} size={28} /><header><b>{p?.name}</b></header><p dir="auto">{reading({ ...c, key: c.sid + c.n }) || c.body}{!c.end && ' …'}</p></li> })}</ol>
 		{x.waiting > 0 && x.lines.length > 0 && <p class="none">{t('Being written down …')}</p>}
 		{conn.member && x.lines.length > 0 && <button class="rtv-btn" onClick={() => attempt(() => forClaude(s))}><Icon name="quote" />{t('Copy and open Claude')}</button>}

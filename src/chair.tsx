@@ -47,7 +47,7 @@ function Studio({ title, name, hint, call, send, close }: { title: string, name:
 		return () => { gone.current = true; rec.current?.(); tracks.current?.own.forEach((x) => x.stop()) }
 	}, [])
 	// What is filmed here is for one person: the others in the call do not hear it, and nobody writes it down.
-	useEffect(() => { if (!call?.mic?.enabled) return; void call.setMic(false); return () => { if (call.conn.inCall) void call.setMic(true) } }, [])
+	useEffect(() => { return call?.mic?.enabled ? call.aside() : undefined }, [])
 	useEffect(() => { if (step !== 'look') mirror() }, [step])
 	useEffect(() => () => { if (take) URL.revokeObjectURL(take.url) }, [take])
 	useEffect(() => { if (step !== 'count') return; if (!count) { roll(); return } const i = setTimeout(() => setCount(count - 1), 800); return () => clearTimeout(i) }, [step, count])
@@ -146,6 +146,8 @@ export function useChair(call: Call, group = 0) {
 			// What the chair says and whose it is, the server knows. Only who may not see the list (the audience of a stream) has to believe it, and never a visitor.
 			const c = call.conn.state?.chairs.find((x) => x.id === +d.id), p = call.conn.sessions.find((x) => x.sid === from)
 			if (!c && (!p || /^guest/.test(p.actor))) return
+			// Two have pressed in the same moment: in every window the lower number is the one that goes on.
+			if (live.current?.id === +d.id && live.current.run < +d.run) return
 			const k = c ?? d, seconds = Math.min(MAX + 2, +k.seconds || 1)
 			if (+d.pos >= seconds) return
 			seen.current = +d.run; who.current = from
@@ -165,7 +167,7 @@ export function useChair(call: Call, group = 0) {
 	return {
 		now, after, forget: () => setAfter(null),
 		start: async (c: Chair) => {
-			if (live.current || !await attempt(() => call.conn.act('POST', `/chairs/${c.id}/play`))) return
+			if (live.current || !await attempt(() => call.conn.act('POST', `/chairs/${c.id}/play`)) || live.current) return // somebody else was quicker
 			setAfter(null); setNow({ id: c.id, name: c.name, actor: c.actor, at: c.at, seconds: c.seconds, body: c.body.slice(0, 4000), lang: c.lang, mine: true, run: 1 + Math.floor(Math.random() * 1e9), since: Date.now() })
 		},
 		/** Ends it here, and for everybody when `all`. */

@@ -14,8 +14,8 @@ class H(http.server.BaseHTTPRequestHandler):
             f = {p.get_param("name", header="content-disposition"): p.get_payload(decode=True) for p in m.get_payload()}
             with tempfile.NamedTemporaryFile(suffix=".webm") as w:
                 w.write(f["file"]); w.flush()
-                with LOCK: r = mlx_whisper.transcribe(w.name, path_or_hf_repo=MODEL, language=f.get("language", b"").decode() or None, temperature=0, sample_len=90, condition_on_previous_text=False)
-            print("ears", r["text"][:90], flush=True); return s.out({"text": r["text"]})
+                with LOCK: r = mlx_whisper.transcribe(w.name, path_or_hf_repo=MODEL, language=f.get("language", b"").decode() or None, temperature=0, sample_len=90, condition_on_previous_text=False, initial_prompt=f.get("prompt", b"").decode() or None)
+            print("ears", r["text"][:90], flush=True); return s.out({"text": r["text"], "language": r["language"], "segments": [{"avg_logprob": x["avg_logprob"]} for x in r["segments"]]} if f.get("response_format") == b"verbose_json" else {"text": r["text"]})
         if s.path == "/v1/audio/speech":
             q = json.loads(b)
             if q["model"] == "mute": return s.out({"error": {"message": "no such voice"}}, 500)

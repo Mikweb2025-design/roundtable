@@ -213,6 +213,7 @@ class BannerService {
 		if ($b['till'] === 0 || $b['till'] > time() || !$this->there()) {
 			return;
 		}
+		$taken = false;
 		try {
 			$service = Server::get(StatusService::class);
 			$now = $service->findByUserId($b['uid']);
@@ -223,13 +224,17 @@ class BannerService {
 			if ($old !== null && $this->same($b, $old)) {
 				return; // the same while an event of the calendar or the working hours stand in front of it
 			}
-			if ($this->db->update('rtv_banners', ['till' => 0, 'state' => ''], ['id' => $b['id'], 'till' => $b['till']]) === 1 && $this->same($b, $now)) {
+			$taken = $this->db->update('rtv_banners', ['till' => 0, 'state' => ''], ['id' => $b['id'], 'till' => $b['till']]) === 1;
+			if ($taken && $this->same($b, $now)) {
 				$service->setStatus($b['uid'], IUserStatus::OFFLINE, null, false); // whoever is there is online again with the next sign of life
 			}
 		} catch (\OCP\AppFramework\Db\DoesNotExistException) {
 			$this->db->update('rtv_banners', ['till' => 0, 'state' => ''], ['id' => $b['id'], 'till' => $b['till']]); // there is no status any more
 		} catch (\Throwable) {
 			// a short failure: the next look tries it again, or “do not disturb” would stay for ever
+			if ($taken) {
+				$this->db->update('rtv_banners', ['till' => $b['till'], 'state' => $b['state']], ['id' => $b['id'], 'till' => 0]);
+			}
 		}
 	}
 

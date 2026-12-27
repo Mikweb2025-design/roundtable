@@ -20,6 +20,11 @@ try {
 	const waits = () => sql(`select sid from oc_rtv_sessions where actor='lena' and admitted=0`); const sid = await until(async () => waits()); await api(A, 'POST', `/r/${q.token}/admit`, { sid, yes: false })
 	ok('is told so', await until(async () => (await L.page.getByText('You were not let in.').count()) > 0)); await wait(7000)
 	ok('and does not knock again', (await L.page.getByText('You were not let in.').count()) > 0 && !waits())
+	// Only gone quiet: that is not being sent away.
+	const g = await make({ lobby: true }); await L.app('/r/' + g.token); await L.page.locator('.rtv-gate button.go, .rtv-gate .rtv-btn').first().click(); const one = await until(async () => waits())
+	sql(`delete from oc_rtv_sessions where sid='${one}'`); const two = await until(async () => waits()); ok('knocks again when the line was gone', !!two && two !== one, two); ok('and is not told a refusal', !(await L.page.getByText('You were not let in.').count()))
+	sql(`update oc_rtv_sessions set seen_at = seen_at - 90 where sid='${two}'`); await api(A, 'GET', `/r/${g.token}/state`); ok('a page in the background may be quiet for longer', waits() === two)
+	await api(A, 'POST', `/r/${g.token}/admit`, { sid: two, yes: true }); ok('and is let in', await until(async () => (await L.page.locator('.rtv-room').count()) > 0))
 	// Back after a long sleep, into a room with a password.
 	const w = await make({ password: 'Lantern-7421' }); await L.app('/r/' + w.token); await L.page.locator('.rtv-gate input[type=password]').fill('Lantern-7421'); await L.page.locator('.rtv-gate button.go, .rtv-gate .rtv-btn').first().click(); ok('in with the password', await until(async () => (await L.page.locator('.rtv-room').count()) > 0))
 	let tries = 0; L.page.on('request', (x) => { if (x.url().endsWith('/join')) tries++ })

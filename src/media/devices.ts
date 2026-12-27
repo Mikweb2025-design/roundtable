@@ -102,7 +102,7 @@ export async function store(conn: RoomConn, blob: Blob, name: string, ext: strin
 	// The app was called Ritrovo until 0.3; whoever has that folder keeps it.
 	const dir = (await fetch(base + 'Ritrovo', { method: 'PROPFIND', headers: { ...h, Depth: '0' } })).ok ? 'Ritrovo/' : 'Round Table/'
 	await fetch(base + dir, { method: 'MKCOL', headers: h }) // 405 when it already exists
-	const stamp = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16).replace('T', ' ').replace(':', '.')
+	const stamp = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 19).replace('T', ' ').replace(/:/g, '.') // with seconds: a second one in the same minute must not take the place of the first
 	const file = `${name.replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 80)} ${stamp}.${ext}`
 	const r = await fetch(base + dir + encodeURIComponent(file), { method: 'PUT', headers: h, body: blob })
 	if (!r.ok) throw new Error('upload ' + r.status)
