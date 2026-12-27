@@ -9,9 +9,10 @@ let line: Promise<unknown> = Promise.resolve()
 const inTurn = <T,>(f: () => Promise<T>): Promise<T> => { const p = line.then(f, f); line = p.catch(() => {}); return p }
 
 /** The first page as a picture, drawn in the browser. */
-async function first(x: Extract<Opened, { pdf: unknown }>) {
-	const p = await x.pdf.getPage(1), one = p.getViewport({ scale: 1 }), v = p.getViewport({ scale: 640 / one.width }), c = document.createElement('canvas'); c.width = 640; c.height = Math.round(Math.min(v.height, 900))
+export async function first(x: Extract<Opened, { pdf: unknown }>, page = 1, band?: [number, number]) {
+	const p = await x.pdf.getPage(page), one = p.getViewport({ scale: 1 }), v = p.getViewport({ scale: 640 / one.width }), c = document.createElement('canvas'); c.width = 640; c.height = Math.round(Math.min(v.height, 900))
 	await p.render({ canvas: c, viewport: v } as any).promise
+	if (band) { const g = c.getContext('2d')!; g.globalCompositeOperation = 'multiply'; g.fillStyle = '#ffd97a'; g.fillRect(c.width * .04, band[0] * v.height - 5, c.width * .92, band[1] * v.height + 10) }
 	const b = await new Promise<Blob | null>((r) => c.toBlob(r, 'image/webp', .85)); c.width = 0; return b
 }
 /** What a document looks like from the outside, when the server has no picture of it. */

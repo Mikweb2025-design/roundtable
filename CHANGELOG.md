@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.32.0
+- New: “The right file”. Talk about a document in a call that is written down, and it comes up by itself, open at the sentence that was meant. At first only you see it, one tap puts it on the table for everybody, visitors too
+- It understands names, folders, months and days in several languages at once: “the offer from March” also finds “Angebot 2026-03.pdf”
+- Everybody only finds their own files, nothing leaves the server and no AI is asked. Without a transcript, press F and look for it yourself
+- Fixed: in dark mode the name of a file of your own could not be read while the mouse was over it
+
 ## 0.31.0
 - New: “Voices around you”. Decide for yourself how loud and from which side you hear everybody: drag people around a table, closer is louder, over the edge is silence. Press L in a call
 - New: “Even out the voices” makes quiet people louder and loud ones quieter by itself

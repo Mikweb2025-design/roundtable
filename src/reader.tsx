@@ -8,11 +8,12 @@ import { Icon, attempt } from './ui'
 import { save } from './viewer'
 import { open, pdfjs, type Opened } from './papers/open'
 import { web } from './papers/model'
+import { again, lit, pieces, plain, places, whole, type Spot } from './papers/find'
 import { Lines, Marks, Page, Sheets, SlideView } from './papers/sheets'
 
 interface Link { x: number, y: number, w: number, h: number, to?: string, page?: number }
 /** One page of a PDF. It is painted when it comes near and forgotten when it is far, so that a long book fits into a phone. */
-function PdfPage({ pdf, i, wide, size, go }: { pdf: PDFDocumentProxy, i: number, wide: number, size: { w: number, h: number }, go: (page: number) => void }) {
+function PdfPage({ pdf, i, wide, size, go, band }: { pdf: PDFDocumentProxy, i: number, wide: number, size: { w: number, h: number }, go: (page: number) => void, band?: [number, number] }) {
 	const box = useRef<HTMLDivElement>(null), cv = useRef<HTMLCanvasElement>(null), tl = useRef<HTMLDivElement>(null), [near, setNear] = useState(false), [page, setPage] = useState<PDFPageProxy | null>(null), [links, setLinks] = useState<Link[]>([])
 	useEffect(() => { const o = new IntersectionObserver(([e]) => setNear(e.isIntersecting), { root: box.current!.closest('.desk'), rootMargin: '1400px 0px' }); o.observe(box.current!); return () => o.disconnect() }, [])
 	useEffect(() => { if (!near || page) return; let on = true; void pdf.getPage(i).then((p) => { if (on) setPage(p) }).catch(() => {}); return () => { on = false } }, [near])
@@ -35,11 +36,11 @@ function PdfPage({ pdf, i, wide, size, go }: { pdf: PDFDocumentProxy, i: number,
 		}).catch(() => {})
 		return () => { off = true; job.cancel(); job.promise.catch(() => {}).then(() => { if (!by.current) page.cleanup() }) } // the pictures of a scanned book are large
 	}, [page, near, wide])
-	return <div class="pg pdf" ref={box} data-page={i} style={{ width: wide, height: h }}><canvas ref={cv} role="img" aria-label={t('Page {n}', { n: i })} /><div class="textLayer" ref={tl} />{near && links.map((l, k) => { const at = { left: l.x, top: l.y, width: l.w, height: l.h }; return l.to ? <a key={k} href={l.to} target="_blank" rel="noopener noreferrer" aria-label={l.to} style={at} /> : <button key={k} aria-label={t('Page {n}', { n: l.page! })} style={at} onClick={() => go(l.page!)} /> })}</div>
+	return <div class="pg pdf" ref={box} data-page={i} style={{ width: wide, height: h }}><canvas ref={cv} role="img" aria-label={t('Page {n}', { n: i })} />{band && <i class="spot" style={{ top: `${band[0] * 100}%`, height: `${band[1] * 100}%` }} />}<div class="textLayer" ref={tl} />{near && links.map((l, k) => { const at = { left: l.x, top: l.y, width: l.w, height: l.h }; return l.to ? <a key={k} href={l.to} target="_blank" rel="noopener noreferrer" aria-label={l.to} style={at} /> : <button key={k} aria-label={t('Page {n}', { n: l.page! })} style={at} onClick={() => go(l.page!)} /> })}</div>
 }
 
 /** A document on the table: any page, any size, and a way to talk about just this place. */
-export function Reader({ m, conn, onClose, start = 1 }: { m: Message, conn: RoomConn, onClose: () => void, start?: number }) {
+export function Reader({ m, conn, onClose, start = 1, seek, show }: { m: Message, conn: RoomConn, onClose: () => void, start?: number, seek?: { words: string[], spot?: Spot | null }, show?: { label: string, busy: boolean, run: (s: Spot | null) => void } }) {
 	const [x, set] = useState<Opened | null>(null), [bad, setBad] = useState(false), [far, setFar] = useState(0), [zoom, setZoom] = useState(1), [wide, setWide] = useState(0), [at, setAt] = useState(1), [size, setSize] = useState<{ w: number, h: number } | null>(null)
 	const box = useRef<HTMLDialogElement>(null), desk = useRef<HTMLElement>(null), end = useRef(onClose), keep = useRef<number | null>(null); end.current = onClose
 	useEffect(() => { const d = box.current!; d.showModal(); return () => d.close() }, [])
@@ -52,6 +53,22 @@ export function Reader({ m, conn, onClose, start = 1 }: { m: Message, conn: Room
 	const pages = !x ? 0 : 'pdf' in x ? x.pdf.numPages : 'paper' in x ? (x.paper.k === 'text' ? x.paper.pages.length : x.paper.k === 'slides' ? x.paper.slides.length : 0) : 0
 	const nodes = () => [...desk.current!.querySelectorAll<HTMLElement>('[data-page]')], go = (p: number, soft = true) => { const e = nodes()[Math.max(1, Math.min(pages, p)) - 1]; if (e) desk.current!.scrollTo({ top: e.offsetTop - 16, behavior: soft && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto' }) }
 	useEffect(() => { if (pages && start > 1 && wide) requestAnimationFrame(() => go(start, false)) }, [pages, wide > 0])
+	// Where the words are that brought us here. The first place opens by itself, the others are one step away.
+	const [spots, setSpots] = useState<Spot[]>([]), [nth, setNth] = useState(0), spot = spots[nth] ?? null, came = useRef('')
+	useEffect(() => { if (!x || !seek) return; const stop = new AbortController(); pieces(x, 400, stop.signal).then((all) => { if (stop.signal.aborted) return; const mine = seek.spot ? again(all, seek.spot) : null, l = places(all, seek.words, m.body); setSpots(mine ? [mine, ...l.filter((s) => s !== mine)] : l); setNth(0) }).catch(() => {}); return () => stop.abort() }, [x, seek?.spot])
+	useEffect(() => {
+		const d = desk.current; if (!spot || !d || !wide) return
+		let mark: HTMLElement | null = null; const soft = came.current !== '' && !matchMedia('(prefers-reduced-motion: reduce)').matches
+		const i = setTimeout(() => {
+			const page = spot.band ? nodes()[spot.page - 1] : null
+			if (page) { d.scrollTo({ top: page.offsetTop + page.offsetHeight * spot.band![0] - d.clientHeight * .3, behavior: soft ? 'smooth' : 'auto' }); came.current = spot.text; return }
+			const flat = (s: string) => plain(s).replace(/[^\p{L}\p{N}]+/gu, ''), key = flat(spot.text).slice(0, 160), from: ParentNode = (nodes()[spot.page - 1] ?? d)
+			mark = spot.row !== undefined ? [...d.querySelectorAll<HTMLElement>('.grid tbody tr')].find((r) => r.querySelector('th')?.textContent === String(spot.row)) ?? null : [...from.querySelectorAll<HTMLElement>('p, h1, h2, h3, h4, h5, h6, tr, li, pre')].filter((e) => flat(e.textContent ?? '').includes(key)).pop() ?? null
+			if (!mark) { if (spot.page > 1) go(spot.page, soft); return }
+			mark.classList.add('spot'); mark.scrollIntoView({ block: 'center', behavior: soft ? 'smooth' : 'auto' }); came.current = spot.text
+		}, 60)
+		return () => { clearTimeout(i); mark?.classList.remove('spot') }
+	}, [spot, wide > 0])
 	const tick = useRef(0), look = () => { if (tick.current || !pages) return; tick.current = requestAnimationFrame(() => { tick.current = 0; const d = desk.current; if (!d) return; const mid = d.scrollTop + d.clientHeight * .4; let k = 1; for (const e of nodes()) { if (e.offsetTop > mid) break; k = +e.dataset.page! } setAt(k) }) }
 	// The place one is reading stays where it is when the paper grows.
 	const larger = (f: number) => { const d = desk.current!, z = Math.max(.4, Math.min(5, zoom * f)); if (z === zoom) return; keep.current = (d.scrollTop + d.clientHeight / 2) / Math.max(1, d.scrollHeight); setZoom(z) }
@@ -68,20 +85,22 @@ export function Reader({ m, conn, onClose, start = 1 }: { m: Message, conn: Room
 	const talk = () => { const say = conn.speak; onClose(); say?.(m, pages > 1 ? t('Page {n}: ', { n: at }) : '') }
 	const room = Math.max(260, wide - (wide < 700 ? 16 : 56)), body = useMemo(() => {
 		if (!x || !wide) return null
-		if ('pdf' in x) return size && Array.from({ length: x.pdf.numPages }, (_, i) => <PdfPage key={i} pdf={x.pdf} i={i + 1} size={size} wide={Math.round(Math.min(room, Math.max(620, Math.min(960, size.w * 1.34))) * zoom)} go={go} />)
+		if ('pdf' in x) return size && Array.from({ length: x.pdf.numPages }, (_, i) => <PdfPage key={i} pdf={x.pdf} i={i + 1} size={size} wide={Math.round(Math.min(room, Math.max(620, Math.min(960, size.w * 1.34))) * zoom)} go={go} band={spot?.band && spot.page === i + 1 ? spot.band : undefined} />)
 		if ('marks' in x) return <div class="pg md" style={{ zoom }}><Marks list={x.marks} /></div>
 		if ('text' in x) return <div class="fit" style={{ zoom }}><Lines text={x.text} /></div>
 		const p = x.paper
-		if (p.k === 'grid') return <div class="fit" style={{ zoom }}><Sheets x={p} /></div>
+		if (p.k === 'grid') return <div class="fit" style={{ zoom }}><Sheets x={p} to={spot} /></div>
 		if (p.k === 'slides') return p.slides.map((s, i) => <div key={i} data-page={i + 1} class="frame" style={{ width: Math.min(room, 1080) * zoom }}><SlideView x={s} w={p.w} h={p.h} /></div>)
 		return p.pages.map((b, i) => <div key={i} data-page={i + 1} style={{ zoom: Math.min(1.15, room / (p.width * 4 / 3)) * zoom }}><Page list={b} width={p.width} pad={p.pad} /></div>)
-	}, [x, size, wide, zoom])
+	}, [x, size, wide, zoom, spot])
 	const empty = x && 'paper' in x && !pages && x.paper.k !== 'grid'
 	return <dialog class="rtv rtv-read" ref={box} aria-label={m.body} onCancel={(e) => { e.preventDefault(); onClose() }} onKeyDown={keys}>
 		<header><button class="x" aria-label={t('Close')} title={t('Close')} onClick={onClose}><Icon name="back" /></button><span><b dir="auto">{m.body}</b><small>{m.name} · {bytes(m.meta?.size ?? 0)}</small></span>
-			{conn.speak && <button class="say" onClick={talk} title={pages > 1 ? t('Talk about this page') : t('Reply')}><Icon name="reply" /><em>{pages > 1 ? t('Talk about this page') : t('Reply')}</em></button>}
+			{show && <button class="say table" disabled={show.busy} onClick={() => show.run(spot)}><Icon name="people" /><em>{show.label}</em></button>}
+			{conn.speak && !m.meta?.own && <button class="say" onClick={talk} title={pages > 1 ? t('Talk about this page') : t('Reply')}><Icon name="reply" /><em>{pages > 1 ? t('Talk about this page') : t('Reply')}</em></button>}
 			<button aria-label={t('Download')} title={t('Download')} onClick={() => attempt(() => save(conn, m))}><Icon name="down" /></button></header>
 		<main class="desk" ref={desk} tabIndex={0} aria-label={m.body} onScroll={look}>{bad ? <p class="sorry">{t('This file cannot be shown here. Download it to open it.')}<button class="rtv-btn go" onClick={() => attempt(() => save(conn, m))}><Icon name="down" />{t('Download')}</button></p> : !x ? <div class="get"><i class="upring" style={{ '--p': `${Math.round(far * 100)}%` } as any} role="progressbar" aria-valuenow={Math.round(far * 100)} aria-label={t('Loading')} /></div> : empty ? <p class="sorry">{t('There is nothing in this file.')}</p> : body}</main>
+		{spot && !bad && <div class="rtv-spots"><Icon name="quote" /><p dir="auto" role="status">{lit(whole(spot), seek!.words, 150).map((p, i) => (p.on ? <mark key={i}>{p.t}</mark> : p.t))}</p>{spots.length > 1 && <span><button aria-label={t('Previous place')} onClick={() => setNth((nth + spots.length - 1) % spots.length)}><Icon name="up" /></button><small>{nth + 1} / {spots.length}</small><button class="nx" aria-label={t('Next place')} onClick={() => setNth((nth + 1) % spots.length)}><Icon name="up" /></button></span>}</div>}
 		{x && !bad && <footer>{pages > 1 && <span class="nr"><button aria-label={t('Previous page')} disabled={at <= 1} onClick={() => go(at - 1)}><Icon name="up" /></button><label><input inputMode="numeric" aria-label={t('Page')} value={at} onFocus={(e) => e.currentTarget.select()} onChange={(e) => { const v = parseInt(e.currentTarget.value); if (v) go(v, false); else e.currentTarget.value = String(at) }} /> / {pages}</label><button class="nx" aria-label={t('Next page')} disabled={at >= pages} onClick={() => go(at + 1)}><Icon name="up" /></button></span>}
 			<span><button aria-label={t('Smaller')} onClick={() => larger(1 / 1.2)}>−</button><button class="pc" aria-label={t('Original size')} onClick={() => larger(1 / zoom)}>{Math.round(zoom * 100)}%</button><button aria-label={t('Larger')} onClick={() => larger(1.2)}>+</button></span></footer>}
 	</dialog>

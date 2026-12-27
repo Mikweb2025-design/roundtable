@@ -3,6 +3,7 @@ import type { Message } from '../types'
 import { asset, locale } from '../nc'
 import { kindOf } from './kind'
 import { Pictures, type Paper } from './model'
+import { source } from '../viewer'
 import type { Mark } from './plain'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 
@@ -16,8 +17,14 @@ export const pdfjs = () => lib ??= import('pdfjs-dist/legacy/build/pdf.min.mjs')
 	x.GlobalWorkerOptions.workerSrc = `${asset('js/pdf/worker.mjs')}?v=${x.version}`; return x
 }).catch((e) => { lib = null; throw e })
 
+/** What a card in the call has just fetched, so that its picture and the reader do not fetch it again. One file, for a short time. */
+let held: { of: string, b: ArrayBuffer, i: ReturnType<typeof setTimeout> } | null = null
+export const drop = () => { if (held) clearTimeout(held.i); held = null }
+export async function hold(conn: RoomConn, m: Message, stop?: AbortSignal) { const b = await bytes(conn, m, undefined, stop); drop(); held = { of: conn.token + source(m), b, i: setTimeout(drop, 120000) } }
+
 async function bytes(conn: RoomConn, m: Message, far?: (p: number) => void, stop?: AbortSignal): Promise<ArrayBuffer> {
-	const r = await conn.fetch(`/files/${m.id}`, stop), full = +(r.headers.get('Content-Length') ?? 0) || m.meta?.size || 0, rd = r.body!.getReader(), parts: Uint8Array<ArrayBuffer>[] = []; let got = 0
+	if (held?.of === conn.token + source(m)) return held.b.slice(0)
+	const r = await conn.fetch(source(m), stop), full = +(r.headers.get('Content-Length') ?? 0) || m.meta?.size || 0, rd = r.body!.getReader(), parts: Uint8Array<ArrayBuffer>[] = []; let got = 0
 	for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; if (full) far?.(Math.min(1, got / full)) }
 	return new Blob(parts).arrayBuffer()
 }

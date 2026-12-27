@@ -1,12 +1,12 @@
 # Round Table: the guide
 
-Round Table brings you together at one table in Nextcloud: with video calls, chat and small rituals that make a meeting easier. This guide explains every function step by step. You do not have to read it all: pick what you need right now. It is for version 0.31.0.
+Round Table brings you together at one table in Nextcloud: with video calls, chat and small rituals that make a meeting easier. This guide explains every function step by step. You do not have to read it all: pick what you need right now. It is for version 0.32.0.
 
 ## Contents
 
 - **Getting started**: [The start page](#home) · [Planning a meeting](#plan) · [The room](#room) · [Inviting people](#people) · [Before you join](#prejoin) · [In the call](#call) · [Views and surroundings](#layouts) · [Installing it as an app](#install)
 - **Together**: [The menu “Together”](#menu_together) · [Board](#board) · [Poll](#poll) · [Questions from the room](#questions) · [Groups](#groups) · [The sword goes round](#sword) · [Joust](#joust) · [The mirror](#mirror) · [The black knight](#knight) · [What became of it?](#quests) · [The well](#well) · [Barometer](#barometer) · [Silent round](#round) · [Blow the horn](#horn) · [Quiet signs](#signs)
-- **Just for you**: [The menu “Just for you”](#menu_foryou) · [Background and filters](#look) · [Captions and translation](#captions) · [Bridge of languages](#bridge) · [What was that?](#again) · [Voices around you](#voices) · [Whispering](#whisper) · [Ask the AI](#askai) · [Ask Merlin](#merlin) · [The raven](#raven)
+- **Just for you**: [The menu “Just for you”](#menu_foryou) · [Background and filters](#look) · [Captions and translation](#captions) · [Bridge of languages](#bridge) · [What was that?](#again) · [Voices around you](#voices) · [Whispering](#whisper) · [Ask the AI](#askai) · [The right file](#finder) · [Ask Merlin](#merlin) · [The raven](#raven)
 - **This meeting**: [The menu “This meeting”](#menu_meeting) · [Write it down](#note) · [Map of the realm](#realm) · [Topics and time](#topics) · [Goal of the meeting](#grail) · [Seal it together](#seal) · [Recording](#record) · [Transcript](#transcript) · [Lanterns](#lanterns) · [Leaving and ending](#end)
 - **After the meeting**: [Meeting notes](#notes) · [The herald](#herald) · [Watching it again](#replay) · [Poster](#poster)
 - **When you cannot be there**: [The chair that speaks](#chair) · [Call me when it is time](#callme) · [Settling topics beforehand](#early)
@@ -697,6 +697,29 @@ You ask about what came up in the conversation, for example when you were away f
 - This needs an AI service, and you have to be a member of the room.
 - The AI only knows what was written down. Without a transcript it knows nothing about the conversation.
 - An AI can be wrong. Check important things in the transcript.
+
+<a id="finder"></a>
+
+### The right file
+
+You talk about a document and it comes up by itself, open at the right place. Nobody searches any more while everybody waits.
+
+![The right file](en/finder.jpg)
+
+**How to**
+
+1. Under **More**, switch on writing down what is said. Then the search listens too.
+2. Say for example: “What do the lights cost in the offer from March?”
+3. The document comes onto the table with the sentence that fits. At first only you see it.
+4. With **Open at this place** you open it exactly there.
+5. With **Show everybody** it lies on the table for all, visitors too.
+
+**Good to know**
+
+- Without a transcript you look yourself: press the key F and write a few words.
+- Only your own files are searched. No AI is asked.
+- What counts is the name, the folder and the date of the file, so a clear file name helps.
+- If it bothers you, switch off **Find files while we talk** in the same window.
 
 <a id="merlin"></a>
 
@@ -1507,6 +1530,7 @@ These keys make many things quicker in a call. Just press the one key, without C
 - **B**: background and filters.
 - **R**: What was that? Hear the last thing said once more.
 - **L**: voices around you, how loud you hear whom.
+- **F**: look for the right file, only for members.
 - **O**: ask Merlin, only for members.
 - **D**: write down a decision.
 - **T**: write down a task.

@@ -6,11 +6,13 @@ import type { Line, Message, Moment } from './types'
 import { Icon, Modal, toast } from './ui'
 import { kindOf } from './kinds'
 
+/** Own files that are not in the room (yet) are read from another address; only their owner gets them. */
+export const source = (m: Message) => (m.meta?.own ? `/finder/${m.meta.own}` : `/files/${m.id}`)
 /** Every request to the server carries the token; without it Nextcloud refuses even a download. */
 export async function load(conn: RoomConn, m: Message, signal?: AbortSignal): Promise<Blob> {
 	const own = conn.freight.get(m.id)?.file
 	if (own) return own // still on its way
-	const r = await conn.fetch(`/files/${m.id}`, signal)
+	const r = await conn.fetch(source(m), signal)
 	return new Blob([await r.blob()], // the browser may keep a long film on the disk
 		 { type: m.meta?.mime ?? 'application/octet-stream' })
 }

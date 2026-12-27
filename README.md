@@ -55,6 +55,7 @@ Rooms, chat and video calls for Nextcloud, built around one idea: **the best mee
 - **The herald.** After the meeting everybody gets a scroll of their own, with or without an account: what was decided and what they promised. They answer, put their hand on the wax, and you see who has read it.
 - **The mirror.** Do you all mean the same? Everybody writes unseen what was agreed. The mirror breaks where your versions differ, and grows together when you have cleared it up.
 - **The raven.** Not at the table? Your raven listens for your name, your words and your topics, and brings you the exact sentence wherever you are in Nextcloud. Answer through it, or come in.
+- **The right file, by itself.** Say “what did the offer from March say about the lights?” and the document comes up, open at that very line. Only you see it, until one tap puts it on the table for everybody. It searches your own Nextcloud files, without any AI.
 - **Merlin remembers.** When the talk comes to something you decided in an earlier meeting, a crystal ball shows that decision, the day and the original words, and warns you when you are about to contradict it. Or ask it: “What did we decide about …?”
 - **Your chair speaks for you.** Can not come? Leave up to 90 seconds of video for a topic. It is played to everybody when that topic comes up, and their answers come back to you as video.
 - **Livestream.** A few speak, everybody else watches from a foyer with a countdown. Questions go to the moderators first, and they decide what everybody sees. Raise a hand and you may be brought on stage.

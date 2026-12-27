@@ -1,5 +1,5 @@
 import { Fragment, type ComponentChildren, type VNode } from 'preact'
-import { useMemo, useState } from 'preact/hooks'
+import { useEffect, useMemo, useState } from 'preact/hooks'
 import { n, t } from '../nc'
 import type { Block, Grid, Para, Paper, Run, Slide, Table } from './model'
 import { letters, type Inline, type Mark } from './plain'
@@ -36,10 +36,11 @@ export function GridView({ g, few }: { g: Grid, few?: boolean }) {
 		<thead><tr><th />{cols.map((i) => <th key={i} scope="col">{letters(i)}</th>)}</tr></thead>
 		<tbody>{rows.map((r, at) => <tr key={r.n}><th scope="row">{r.n}</th>{cols.map((i) => { const c = r.cells[i]; return c?.gone ? null : <td key={i} dir="auto" colSpan={c?.span} rowSpan={few && c?.down ? Math.min(c.down, rows.length - at) : c?.down} class={c?.num ? 'num' : undefined} style={c && { fontWeight: c.b ? 700 : undefined, fontStyle: c.i ? 'italic' : undefined, color: c.color, background: c.fill, textAlign: SIDE[c.align ?? ''] as any }}>{c?.v}</td> })}</tr>)}</tbody></table>
 }
-export function Sheets({ x }: { x: Extract<Paper, { k: 'grid' }> }) {
-	const [i, set] = useState(0), g = x.sheets[i]
+export function Sheets({ x, to }: { x: Extract<Paper, { k: 'grid' }>, to?: { sheet?: number } | null }) {
+	const [i, set] = useState(to?.sheet ?? 0); useEffect(() => { if (to) set(to.sheet ?? 0) }, [to])
+	const g = x.sheets[i]
 	if (!g) return <p class="none">{t('There is nothing in this file.')}</p>
-	return <div class="book"><div class="tab"><GridView g={g} />{g.more && <p class="none">{t('Only the beginning of this large table is shown. Download the file for the rest.')}</p>}</div>
+	return <div class="book"><div class="tab"><GridView key={i} g={g} />{g.more && <p class="none">{t('Only the beginning of this large table is shown. Download the file for the rest.')}</p>}</div>
 		{x.sheets.length > 1 && <nav role="tablist" aria-label={t('Sheets')}>{x.sheets.map((s, k) => <button key={k} role="tab" aria-selected={k === i} onClick={() => set(k)}>{s.name}</button>)}</nav>}</div>
 }
 

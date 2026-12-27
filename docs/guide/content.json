@@ -1199,6 +1199,46 @@
 					]
 				},
 				{
+					"id": "finder",
+					"de": {
+						"title": "Die richtige Datei",
+						"what": "Ihr sprecht über ein Dokument, und es erscheint von selbst, aufgeschlagen an der richtigen Stelle. Niemand sucht mehr, während alle warten.",
+						"how": [
+							"Schalte unter **Mehr** das Mitschreiben ein. Dann hört auch die Suche mit.",
+							"Sag zum Beispiel: „Was kostet die Lichttechnik im Angebot vom März?“",
+							"Das Dokument kommt auf den Tisch, mit dem passenden Satz. Zuerst siehst nur du es.",
+							"Mit **An dieser Stelle öffnen** schlägst du es genau dort auf.",
+							"Mit **Allen zeigen** liegt es für alle auf dem Tisch, auch für Gäste."
+						],
+						"good": [
+							"Ohne Mitschrift suchst du selbst: Drücke die Taste F und schreib ein paar Wörter.",
+							"Gesucht wird nur in deinen eigenen Dateien. Es wird keine KI gefragt.",
+							"Es zählen Name, Ordner und Datum der Datei. Ein klarer Dateiname hilft also.",
+							"Wenn es stört, schalte **Dateien finden, während wir reden** im selben Fenster aus."
+						]
+					},
+					"en": {
+						"title": "The right file",
+						"what": "You talk about a document and it comes up by itself, open at the right place. Nobody searches any more while everybody waits.",
+						"how": [
+							"Under **More**, switch on writing down what is said. Then the search listens too.",
+							"Say for example: “What do the lights cost in the offer from March?”",
+							"The document comes onto the table with the sentence that fits. At first only you see it.",
+							"With **Open at this place** you open it exactly there.",
+							"With **Show everybody** it lies on the table for all, visitors too."
+						],
+						"good": [
+							"Without a transcript you look yourself: press the key F and write a few words.",
+							"Only your own files are searched. No AI is asked.",
+							"What counts is the name, the folder and the date of the file, so a clear file name helps.",
+							"If it bothers you, switch off **Find files while we talk** in the same window."
+						]
+					},
+					"pics": [
+						"finder"
+					]
+				},
+				{
 					"id": "merlin",
 					"de": {
 						"title": "Merlin fragen",
@@ -2607,6 +2647,7 @@
 							"B: Hintergrund und Filter.",
 							"R: Was war das? Das zuletzt Gesagte noch einmal hören.",
 							"L: Stimmen um dich, wen du wie laut hörst.",
+							"F: die richtige Datei suchen, nur für Mitglieder.",
 							"O: Merlin fragen, nur für Mitglieder.",
 							"D: eine Entscheidung festhalten.",
 							"T: eine Aufgabe festhalten.",
@@ -2631,6 +2672,7 @@
 							"B: background and filters.",
 							"R: What was that? Hear the last thing said once more.",
 							"L: voices around you, how loud you hear whom.",
+							"F: look for the right file, only for members.",
 							"O: ask Merlin, only for members.",
 							"D: write down a decision.",
 							"T: write down a task.",

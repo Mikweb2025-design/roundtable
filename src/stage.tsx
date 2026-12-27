@@ -28,6 +28,7 @@ import { Later, stale } from './ui'
 import { capable } from './media/capable'
 import { Sky, SkyAsk } from './sky'
 import { AskMerlin, Merlin, useMerlin } from './merlin'
+import { FinderBox, Found, useFinder } from './finder'
 import { ChairOffer, ChairSpeaks, useChair } from './chair'
 import { Tools, Views, type Tab } from './tools'
 import { AddTopic, TopicList } from './topics'
@@ -311,6 +312,7 @@ export function Stage({ call, conn, s, mini, expand, leave }: { call: Call, conn
 	const mine: Session = conn.sessions.find((x) => x.sid === conn.sid) ?? { sid: conn.sid, actor: s.me.id, name: s.me.name, inCall: true, admitted: true, queue: 0, joinedAt: 0 }
 	const all = [{ ...mine, hand: conn.live.hand, rec: conn.live.rec }, ...conn.sessions.filter((x) => x.inCall && x.sid !== conn.sid && (x.group ?? 0) === (mine.group ?? 0))]
 	const inside = conn.sessions.filter((x) => x.inCall), group = mine.group ?? 0, split = s.call?.groups
+	const finder = useFinder(call, conn, s, group, !!merlin.hit || !!s.call?.quests || (!!s.call?.knight && s.call.knight.state !== 'done'))
 	const sword = useSword(call, all, group), [bridge, setBridge] = useState<Pair | null>(null), [facing, setFacing] = useState(() => matchMedia('(pointer: coarse)').matches), [rune, setRune] = useState<Asked | null>(null), float = useFloat()
 	// Alone in the call one hears one's own words translated: to try it out, or to talk with somebody in the same room.
 	const lone = all.length === 1, interpreter = useInterpreter(call, (c) => { const own = c.sid === conn.sid; return bridge ? (own ? (c.lang === bridge.me ? bridge.you : bridge.me) : '') : !own || lone ? tongue.read : '' }, s.speech.ai, asker(conn, s.speech))
@@ -347,7 +349,7 @@ export function Stage({ call, conn, s, mini, expand, leave }: { call: Call, conn
 		if (e.repeat) { if (e.code === 'Space') e.preventDefault(); return }
 		const k = e.key.toLowerCase()
 		if (e.code === 'Space' && !el.closest('button, summary, a, [role=slider], [role=radio], [role=tab], [role=switch]')) { e.preventDefault(); if (!mic) { call.pushTalk = true; call.setMic(true) } }
-		const act: Record<string, () => void> = { m: () => call.setMic(!mic), v: () => call.setCam(!cam), h: () => call.hand(!conn.live.hand), d: () => setKind('decision'), t: () => setKind('task'), q: () => setKind('question'), n: () => setKind('note'), c: side, b: () => setPanel(panel === 'look' ? '' : 'look'), r: () => setAgain(!again), l: () => setVoices(!voices && all.length > 1), ...(conn.member ? { o: () => merlin.open() } : {}) }
+		const act: Record<string, () => void> = { m: () => call.setMic(!mic), v: () => call.setCam(!cam), h: () => call.hand(!conn.live.hand), d: () => setKind('decision'), t: () => setKind('task'), q: () => setKind('question'), n: () => setKind('note'), c: side, b: () => setPanel(panel === 'look' ? '' : 'look'), r: () => setAgain(!again), l: () => setVoices(!voices && all.length > 1), ...(conn.member ? { o: () => merlin.open(), f: () => finder.open() } : {}) }
 		if (act[k]) { e.preventDefault(); act[k]() }
 	}
 	useEffect(() => { const f = (e: KeyboardEvent) => keys.current(e); const gone = () => hushed.current(), hid = () => { if (document.hidden) gone() }; document.addEventListener('keydown', f); document.addEventListener('keyup', f); addEventListener('blur', gone); document.addEventListener('visibilitychange', hid); return () => { gone(); document.removeEventListener('keydown', f); document.removeEventListener('keyup', f); removeEventListener('blur', gone); document.removeEventListener('visibilitychange', hid) } }, [])
@@ -486,6 +488,7 @@ export function Stage({ call, conn, s, mini, expand, leave }: { call: Call, conn
 			<Vow call={call} conn={conn} s={s} />
 			{!group && <><ChairOffer x={chair} s={s} all={all} conn={conn} /><ChairSpeaks x={chair} call={call} conn={conn} s={s} member={conn.member} /></>}
 			{!mini && <Merlin x={merlin} conn={conn} s={s} />}{merlin.asking && <AskMerlin conn={conn} close={merlin.shut} on={merlin.on} listen={merlin.listen} show={merlin.show} />}
+			{finder.hit && <Found key={finder.hit.k} h={finder.hit} x={finder} conn={conn} s={s} aside={mini || (!!merlin.hit && !finder.hit.asked)} />}{finder.asking && <FinderBox x={finder} conn={conn} s={s} />}
 			<Grail s={s} conn={conn} call={call} group={group} leave={leave} editing={goal} edit={setGoal} /><SealRite s={s} conn={conn} group={group} away={awayS} setAway={setAwayS} />
 			{s.call?.joust && <Later get={() => import('./joust').then((m) => m.JoustRite)} s={s} conn={conn} group={group} away={awayJ} setAway={setAwayJ} />}{joustAsk && <Later get={() => import('./joust').then((m) => m.JoustAsk)} conn={conn} close={() => setJoustAsk(false)} />}
 			{s.call?.knight && <Later get={() => import('./knight').then((m) => m.KnightRite)} s={s} conn={conn} group={group} away={awayK} setAway={setAwayK} />}{knightAsk && <Later get={() => import('./knight').then((m) => m.KnightAsk)} s={s} conn={conn} close={() => setKnightAsk(false)} />}
@@ -510,7 +513,7 @@ export function Stage({ call, conn, s, mini, expand, leave }: { call: Call, conn
 				<div class="how"><div class="pick">{canTranslate(s.speech) && <div class="rtv-seg dark" role="radiogroup" aria-label={t('How do you want to follow?')}>{([['', 'quote', t('Original'), t('Captions as they were said')], ['read', 'lang', t('Translated'), t('Only captions, in your language')], ...(canSpeak() || s.speech.say?.length ? [['voice', 'ear', t('Read aloud'), t('Captions in your language, and a voice that reads them to you')]] : [])] as string[][]).map(([k, ic, l, tip]) => <button key={k} role="radio" aria-checked={follow === k} title={tip} onClick={() => choose(k)}><Icon name={ic} />{l}</button>)}</div>}
 					<button class="rtv-ib" aria-label={t('Close the captions')} title={t('Close the captions')} onClick={() => setCaps(false)}><Icon name="x" /></button></div>
 					{follow && <label><span>{t('into')}</span><select aria-label={t('I read')} value={tongue.read} onChange={(e) => readIn(e.currentTarget.value)}>{languages().map((l) => <option key={l.code} value={l.code}>{l.name}</option>)}</select></label>}{follow === 'voice' && <VoicePick to={tongue.read} voice={interpreter} has={s.speech.say ?? []} />}</div></section>}
-			{moments.length > 0 && !panel && !kind && !merlin.hit && !board.open && <div class={'rtv-last ' + moments[moments.length - 1].kind} key={moments[moments.length - 1].id}><Icon name={kindOf(moments[moments.length - 1].kind).icon} /><span><small>{kindOf(moments[moments.length - 1].kind).label}</small>{moments[moments.length - 1].body}{moments[moments.length - 1].kind === 'decision' && !moments[moments.length - 1].sealed && conn.member && !split && all.length > 1 && !s.call?.seal && <button class="rtv-btn s" onClick={() => attempt(() => conn.act('POST', '/seal', { id: moments[moments.length - 1].id }))}><Icon name="seal" />{t('Seal it together')}</button>}</span></div>}
+			{moments.length > 0 && !panel && !kind && !merlin.hit && !finder.hit && !board.open && <div class={'rtv-last ' + moments[moments.length - 1].kind} key={moments[moments.length - 1].id}><Icon name={kindOf(moments[moments.length - 1].kind).icon} /><span><small>{kindOf(moments[moments.length - 1].kind).label}</small>{moments[moments.length - 1].body}{moments[moments.length - 1].kind === 'decision' && !moments[moments.length - 1].sealed && conn.member && !split && all.length > 1 && !s.call?.seal && <button class="rtv-btn s" onClick={() => attempt(() => conn.act('POST', '/seal', { id: moments[moments.length - 1].id }))}><Icon name="seal" />{t('Seal it together')}</button>}</span></div>}
 			{kind && <div class="rtv-mark"><button class="rtv-ib x" aria-label={t('Close')} onClick={() => setKind('')}><Icon name="x" /></button><Marker conn={conn} s={s} kind={kind} setKind={setKind} /></div>}
 			{faces && <div class="rtv-faces"><div class="em">{REACT.map((e) => <button key={e} onClick={() => call.react(e)}>{e}</button>)}</div>{all.length > 2 && <PulseAsk p={pulse} done={() => setFaces(false)} />}</div>}
 			{views && <Views views={VIEWS()} at={layout} pick={setLayout} world={world} setWorld={(w) => { setWorld(w); saveWorld(w) }} worldName={worldName} close={() => setViews(false)} also={[
@@ -543,6 +546,7 @@ export function Stage({ call, conn, s, mini, expand, leave }: { call: Call, conn
 					{ icon: 'again', label: t('What was that?'), hint: t('You missed something? Hear what was just said once more, only for you. Key R.'), run: () => setAgain(true) },
 					!!s.speech.ai && conn.member && { icon: 'spark', label: t('Ask the AI'), hint: t('What did I miss, what was agreed, who said what.'), run: () => setPanel('said') },
 					conn.member && { icon: 'orb', label: t('Ask Merlin'), hint: t('What was decided in earlier meetings.'), run: () => merlin.open() },
+					conn.member && { icon: 'finder', label: t('The right file'), hint: t('It comes up while you talk about it, or look for it here. Key F.'), run: () => finder.open() },
 					conn.member && !cast && !group && s.room.kind !== 'direct' && { icon: 'raven', label: t('Leave my raven here'), hint: t('Go and do something else. It calls you when they need you.'), run: () => setRaven(true) },
 					writing && { icon: 'mic', crossed: !call.writeMe, label: call.writeMe ? t('Leave my voice out') : t('Write my voice down'), hint: t('Only what you say, for the rest of this call.'), run: () => { call.writeMe = !call.writeMe; conn.emit() } },
 					{ icon: 'bell', crossed: !cuesOn(), label: cuesOn() ? t('Switch the sounds off') : t('Switch the sounds on'), hint: t('A knock when somebody raises a hand, a bell when somebody comes or goes.'), run: () => { setCues(!cuesOn()); conn.emit() } }],

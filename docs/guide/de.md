@@ -1,12 +1,12 @@
 # Round Table: die Anleitung
 
-Round Table bringt euch in Nextcloud an einen Tisch: mit Videoanrufen, Chat und kleinen Ritualen, die ein Treffen leichter machen. Diese Anleitung erklärt jede Funktion Schritt für Schritt. Du musst nicht alles lesen: Such dir heraus, was du gerade brauchst. Sie gilt für Version 0.31.0.
+Round Table bringt euch in Nextcloud an einen Tisch: mit Videoanrufen, Chat und kleinen Ritualen, die ein Treffen leichter machen. Diese Anleitung erklärt jede Funktion Schritt für Schritt. Du musst nicht alles lesen: Such dir heraus, was du gerade brauchst. Sie gilt für Version 0.32.0.
 
 ## Inhalt
 
 - **Loslegen**: [Die Startseite](#home) · [Ein Treffen planen](#plan) · [Der Raum](#room) · [Personen einladen](#people) · [Bevor du beitrittst](#prejoin) · [Im Anruf](#call) · [Ansichten und Umgebung](#layouts) · [Als App installieren](#install)
 - **Gemeinsam**: [Das Menü „Gemeinsam“](#menu_together) · [Tafel](#board) · [Abstimmung](#poll) · [Fragen aus der Runde](#questions) · [Gruppen](#groups) · [Das Schwert geht um](#sword) · [Tjost](#joust) · [Der Spiegel](#mirror) · [Der Schwarze Ritter](#knight) · [Was ist daraus geworden?](#quests) · [Der Brunnen](#well) · [Barometer](#barometer) · [Stille Runde](#round) · [Ins Horn blasen](#horn) · [Leise Zeichen](#signs)
-- **Nur für dich**: [Das Menü „Nur für dich“](#menu_foryou) · [Hintergrund und Filter](#look) · [Untertitel und Übersetzung](#captions) · [Brücke der Sprachen](#bridge) · [Was war das?](#again) · [Stimmen um dich](#voices) · [Flüstern](#whisper) · [Die KI fragen](#askai) · [Merlin fragen](#merlin) · [Der Rabe](#raven)
+- **Nur für dich**: [Das Menü „Nur für dich“](#menu_foryou) · [Hintergrund und Filter](#look) · [Untertitel und Übersetzung](#captions) · [Brücke der Sprachen](#bridge) · [Was war das?](#again) · [Stimmen um dich](#voices) · [Flüstern](#whisper) · [Die KI fragen](#askai) · [Die richtige Datei](#finder) · [Merlin fragen](#merlin) · [Der Rabe](#raven)
 - **Diese Besprechung**: [Das Menü „Diese Besprechung“](#menu_meeting) · [Festhalten](#note) · [Karte des Reichs](#realm) · [Themen und Zeit](#topics) · [Ziel der Besprechung](#grail) · [Gemeinsam besiegeln](#seal) · [Aufnehmen](#record) · [Mitschrift](#transcript) · [Laternen](#lanterns) · [Gehen und beenden](#end)
 - **Nach dem Treffen**: [Protokoll](#notes) · [Der Herold](#herald) · [Noch einmal ansehen](#replay) · [Poster](#poster)
 - **Wenn du nicht dabei sein kannst**: [Der Stuhl, der spricht](#chair) · [Ruf mich, wenn es so weit ist](#callme) · [Themen vorher klären](#early)
@@ -697,6 +697,29 @@ Du fragst nach, was im Gespräch vorkam, zum Beispiel wenn du kurz weg warst. Nu
 - Das braucht einen KI-Dienst, und du musst Mitglied des Raums sein.
 - Die KI kennt nur, was mitgeschrieben wurde. Ohne Mitschrift weiß sie nichts vom Gespräch.
 - Eine KI kann sich irren. Prüfe Wichtiges in der Mitschrift nach.
+
+<a id="finder"></a>
+
+### Die richtige Datei
+
+Ihr sprecht über ein Dokument, und es erscheint von selbst, aufgeschlagen an der richtigen Stelle. Niemand sucht mehr, während alle warten.
+
+![Die richtige Datei](de/finder.jpg)
+
+**So geht’s**
+
+1. Schalte unter **Mehr** das Mitschreiben ein. Dann hört auch die Suche mit.
+2. Sag zum Beispiel: „Was kostet die Lichttechnik im Angebot vom März?“
+3. Das Dokument kommt auf den Tisch, mit dem passenden Satz. Zuerst siehst nur du es.
+4. Mit **An dieser Stelle öffnen** schlägst du es genau dort auf.
+5. Mit **Allen zeigen** liegt es für alle auf dem Tisch, auch für Gäste.
+
+**Gut zu wissen**
+
+- Ohne Mitschrift suchst du selbst: Drücke die Taste F und schreib ein paar Wörter.
+- Gesucht wird nur in deinen eigenen Dateien. Es wird keine KI gefragt.
+- Es zählen Name, Ordner und Datum der Datei. Ein klarer Dateiname hilft also.
+- Wenn es stört, schalte **Dateien finden, während wir reden** im selben Fenster aus.
 
 <a id="merlin"></a>
 
@@ -1507,6 +1530,7 @@ Mit diesen Tasten geht im Anruf vieles schneller. Drücke einfach die eine Taste
 - **B**: Hintergrund und Filter.
 - **R**: Was war das? Das zuletzt Gesagte noch einmal hören.
 - **L**: Stimmen um dich, wen du wie laut hörst.
+- **F**: die richtige Datei suchen, nur für Mitglieder.
 - **O**: Merlin fragen, nur für Mitglieder.
 - **D**: eine Entscheidung festhalten.
 - **T**: eine Aufgabe festhalten.

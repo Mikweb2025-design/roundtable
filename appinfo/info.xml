@@ -53,6 +53,7 @@
 * **The herald:** after the meeting everybody gets a scroll of their own, with or without an account: what was decided and what they promised. One touch on the wax confirms it.
 * **The mirror:** do you all mean the same? Everybody writes unseen what was agreed, and the mirror shows where your versions differ, before somebody does the wrong thing.
 * **The raven:** not at the table? Your raven listens for your name, your words and your topics, and brings you the exact sentence wherever you are in Nextcloud.
+* **The right file, by itself:** say “what did the offer from March say about the lights?” and the document comes up, open at that very line. Only you see it, until one tap puts it on the table for everybody. It searches your own files, without any AI.
 * **Merlin remembers:** when the talk comes to something you decided in an earlier meeting, a crystal ball shows that decision, the day and the original words, and warns you when you are about to contradict it. Or ask it: “What did we decide about …?”
 * **Your chair speaks for you:** can not come? Leave up to 90 seconds of video for a topic. It is played to everybody when that topic comes up, and their answers come back to you as video.
 * **Livestream:** a few people speak, everybody else watches from a foyer with a countdown. Questions reach the moderators first, who decide what everybody sees, and a raised hand can be brought on stage.
@@ -86,7 +87,7 @@
 **Connections.** Round Table uses the servers already set up for Nextcloud Talk: high-performance backend, STUN and TURN, nothing to enter twice. Talk itself is not needed. Without a media server browsers connect directly, which is good for up to about six people. With one, media is decrypted on that server, as with Talk.
 
 **Speech recognition** needs a provider on your Nextcloud, for example the app Local Whisper, or an AI service connected in the settings of Round Table, for example IONOS AI Model Hub. What is said goes there while the transcript is on, and the transcript itself to the service that writes the meeting notes. Sound sent for the transcript is deleted as soon as it has been written down.]]></description>
-	<version>0.31.0</version>
+	<version>0.32.0</version>
 	<licence>AGPL-3.0-or-later</licence>
 	<author>Round Table contributors</author>
 	<namespace>RoundTable</namespace>

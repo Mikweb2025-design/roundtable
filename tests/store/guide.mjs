@@ -27,6 +27,20 @@ const quiet = (all) => Promise.all(all.map((p) => p.page.evaluate(() => { window
 const done = async (all, ...rooms) => { for (const R of rooms) await api(all[0], 'DELETE', R).catch(() => {}); await Promise.all(all.map((p) => p.close())) }
 const name = L('Harbour concert', 'Hafenkonzert'), topics = [[L('Stage', 'Bühne'), 15], ['Budget', 20], [L('Date', 'Termin'), 10], [L('Music', 'Musik'), 10]].map(([title, minutes]) => ({ title, minutes }))
 const parts = {
+	async finder() {
+		const { chromium } = await import('playwright-core'), b = await chromium.launch({ channel: 'chrome' }), g = await b.newPage(), row = (x, y) => `<tr><td>${x}</td><td>${y}</td></tr>`
+		await g.setContent('<style>body{font:15px/1.6 Georgia;margin:50px 60px}h1{font-size:30px}table{border-collapse:collapse;width:100%}td{border-bottom:1px solid #bbb;padding:9px 7px}</style>' + `<h1>${L('Offer for the stage', 'Angebot Bühnenbau')}</h1><p>${L('Everything for the harbour concert, with roof and stairs.', 'Alles für das Hafenkonzert, mit Dach und Treppe.')}</p><div style="break-before:page"></div><h1>${L('Prices', 'Preise')}</h1><table>${row(L('Stage with a roof', 'Bühne mit Dach'), '2,400 €')}${row(L('Lights for two evenings', 'Lichttechnik für zwei Abende'), '1,150 €')}${row(L('Taking down on Sunday', 'Abbau am Sonntag'), '380 €')}</table><h2>${L('Payment', 'Zahlung')}</h2><p>${L('Half of it with the order, the rest two weeks after the concert.', 'Die Hälfte bei der Bestellung, der Rest zwei Wochen nach dem Konzert.')}</p><p>${L('In a storm the stage is built on another day, free of charge.', 'Bei Sturm wird die Bühne kostenlos an einem anderen Tag aufgebaut.')}</p>`)
+		const pdf = (await g.pdf({ format: 'A4' })).toString('base64'); await b.close()
+		const all = await people(4), [A, M] = all, P = A.page
+		await P.evaluate(async ([pdf, dir, files]) => { const u = `/remote.php/dav/files/${OC.getCurrentUser().uid}/${encodeURI(dir)}`, h = { requesttoken: OC.requestToken }; await fetch(u, { method: 'MKCOL', headers: h }); for (const [n, d] of files) await fetch(`${u}/${encodeURI(n)}`, { method: 'PUT', headers: { ...h, 'X-OC-Mtime': String(Math.floor(Date.now() / 1000) - d * 86400) }, body: Uint8Array.from(atob(pdf), (c) => c.charCodeAt(0)) }) }, [pdf, L('Concert', 'Konzert'), [[L('Offer stage March.pdf', 'Angebot Bühnenbau März.pdf'), 280], [L('Offer stage September.pdf', 'Angebot Bühnenbau September.pdf'), 95]]])
+		execFileSync('docker', ['exec', 'nc-roundtable', 'apachectl', '-k', 'graceful'], { stdio: 'ignore' }); await wait(1000)
+		const { tk } = await table(all, { name, points: topics }); await quiet(all)
+		await step('finder', async () => {
+			await tool(A, 'Write down what is said'); await wait(2500); for (const p of all) await p.page.locator('.rtv-stage').getByRole('button', { name: T('Fine'), exact: true }).click({ timeout: 2500 }).catch(() => {})
+			php('say', tk, 'Marco', L('What do the lights cost in the offer from March for the stage?', 'Was kostet die Lichttechnik im Angebot vom März für den Bühnenbau?')); await P.locator('.rtv-found .sheet img').waitFor({ timeout: 25000 }); await rest(A); await wait(2500); await shot(A, 'finder')
+		})
+		await done(all, '/r/' + tk)
+	},
 	async ears() {
 		const all = await people(4), [A, M] = all, P = A.page
 		await step('banner', async () => { const { token } = await api(A, 'POST', '/chats/direct', { uid: 'marco' }); await api(M, 'POST', `/r/${token}/messages`, { body: L('Are you there?', 'Bist du da?'), key: 'g' + Date.now() }); await A.app('/chat/' + token); await P.locator('.self').click(); const f = P.locator('.rtv-banner'); await f.locator('.say button').first().click(); await P.locator('.rtv-emoji').getByRole('button', { name: '🐉', exact: true }).click(); await f.locator('.say input').fill(L('Slaying the budget dragon', 'Zähme den Budget-Drachen')); await f.locator('.dyes button').nth(2).click(); await f.locator('.states button').nth(3).click(); await f.locator('.spans button').nth(2).click(); await wait(2500); await f.evaluate((e) => { for (let x = e; x; x = x.parentElement) x.scrollTop = 0 }); await wait(300); await shot(A, 'banner'); await P.keyboard.press('Escape') })
