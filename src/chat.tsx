@@ -9,7 +9,7 @@ import { call as api, keep, peek, type RoomConn } from './room'
 import { handed } from './parcels'
 import { Chat, draft, go, Menu, sweepShelf } from './talk'
 import type { Found, Person, Presence, State, Talk } from './types'
-import { Avatar, Icon, Later, Modal, attempt, toast, useBack } from './ui'
+import { Avatar, Icon, Later, Modal, attempt, explain, toast, useBack } from './ui'
 
 /** What opens at a touch comes a moment after the conversation, so that this one is there sooner. */
 const side = () => import('./chatside')
@@ -36,8 +36,9 @@ function line(c: Talk, active: string) {
 type Filter = '' | 'unread' | 'mentions' | 'stars' | 'asks'
 
 function Results({ what, q, open }: { what: 'mentions' | 'stars' | 'search' | 'asks', q: string, open: (t: string, id: number | string) => void }) {
-	const [list, setList] = useState<Found[] | null>(null)
-	useEffect(() => { let on = true; const i = setTimeout(() => api<Found[]>('GET', `/chats/${what}?q=${encodeURIComponent(q)}`).then((r) => on && setList(r)).catch(() => on && setList([])), what === 'search' ? 250 : 0); return () => { on = false; clearTimeout(i) } }, [what, q])
+	const [list, setList] = useState<Found[] | null>(null), [bad, setBad] = useState('')
+	useEffect(() => { let on = true; setBad(''); const i = setTimeout(() => api<Found[]>('GET', `/chats/${what}?q=${encodeURIComponent(q)}`).then((r) => on && setList(r)).catch((e) => { if (on) setBad(explain(e)) }), what === 'search' ? 250 : 0); return () => { on = false; clearTimeout(i) } }, [what, q])
+	if (bad) return <p class="none" role="alert">{bad}</p>
 	if (!list) return <div class="rtv-wait" />
 	if (!list.length) return <p class="none">{what === 'asks' ? t('Nobody is waiting for an answer from you.') : what === 'stars' ? t('Star a message and you find it here.') : what === 'mentions' ? t('Nobody has mentioned you yet.') : t('Nothing was written about this.')}</p>
 	return <ul class="found">{list.map((m) => <li key={m.id}><button onClick={() => open(m.token, m.thread ? `${m.thread}.${m.id}` : m.id)}><Avatar id={m.actor} name={m.name} size={32} /><span><b>{m.name}</b><small>{m.room} · {short(m.at)}</small><q>{plain(m.body).slice(0, 180)}</q></span></button>{what === 'asks' && m.meta?.ask && <div class="quick">{m.meta.ask.options.map((o: string, i: number) => <button key={i} class="rtv-btn s" dir="auto" onClick={() => attempt(async () => { await api('POST', `/r/${m.token}/messages/${m.id}/vote`, { n: i, on: true }); setList((l) => l!.filter((x) => x.id !== m.id)); dispatchEvent(new Event('rtv-chats')); toast(t('Your answer is there.')) })}>{o}</button>)}</div>}</li>)}</ul>
@@ -99,7 +100,8 @@ setTimeout(() => { if (boot().uid) sweepShelf() }, 4000)
 function Handed({ chats, open }: { chats: Talk[] | null, open: (t: string) => void }) {
 	const [got, setGot] = useState<{ files: File[], text: string } | null>(null), [q, setQ] = useState(''), pic = useRef('')
 	useEffect(() => {
-		if (location.hash !== '#shared' || !('caches' in window)) return
+		if (location.hash === '#shared-lost') toast(t('Not everything could be handed over. There may be too little space on this device.'))
+		if (!location.hash.startsWith('#shared') || !('caches' in window)) return
 		history.replaceState(null, '', location.pathname)
 		void (async () => {
 			const box = await caches.open('roundtable-shared'), files: File[] = []; let text = ''

@@ -46,6 +46,8 @@ function Studio({ title, name, hint, call, send, close }: { title: string, name:
 		})()
 		return () => { gone.current = true; rec.current?.(); tracks.current?.own.forEach((x) => x.stop()) }
 	}, [])
+	// What is filmed here is for one person: the others in the call do not hear it, and nobody writes it down.
+	useEffect(() => { if (!call?.mic?.enabled) return; void call.setMic(false); return () => { if (call.conn.inCall) void call.setMic(true) } }, [])
 	useEffect(() => { if (step !== 'look') mirror() }, [step])
 	useEffect(() => () => { if (take) URL.revokeObjectURL(take.url) }, [take])
 	useEffect(() => { if (step !== 'count') return; if (!count) { roll(); return } const i = setTimeout(() => setCount(count - 1), 800); return () => clearTimeout(i) }, [step, count])
@@ -133,16 +135,21 @@ export function Chairs({ conn, s }: { conn: RoomConn, s: State }) {
 export interface Speaking { id: number, name: string, actor: string, at: number, seconds: number, body: string, lang: string, mine: boolean, run: number, since: number }
 
 /** Which chair speaks at this moment; the same one in every window. */
-export function useChair(call: Call) {
+export function useChair(call: Call, group = 0) {
 	const [now, setNow] = useState<Speaking | null>(null), [after, setAfter] = useState<Speaking | null>(null)
-	const live = useRef(now), seen = useRef(0); live.current = now
+	const live = useRef(now), seen = useRef(0), who = useRef(''); live.current = now
 	useEffect(() => {
-		const off = call.on('ch', (_, d) => {
-			if (d.stop) { if (live.current?.run === d.stop) { setAfter(live.current); setNow(null) } seen.current = +d.stop || 0; return }
+		const off = call.on('ch', (from, d) => {
+			if (d.stop) { if (from !== who.current && !call.leads(from)) return; if (live.current?.run === d.stop) { setAfter(live.current); setNow(null) } seen.current = +d.stop || 0; return }
 			// It is said again and again while the video runs, so whoever comes late joins in at the right place.
 			if (!(d.id > 0) || typeof d.name !== 'string' || !(d.run > 0) || d.run === seen.current) return
-			seen.current = +d.run
-			setAfter(null); setNow({ id: +d.id, name: d.name.slice(0, 128), actor: String(d.actor ?? '').slice(0, 64), at: +d.at || 0, seconds: Math.min(MAX + 2, +d.seconds || 1), body: String(d.body ?? '').slice(0, 4000), lang: String(d.lang ?? '').slice(0, 3), mine: false, run: +d.run, since: Date.now() - Math.max(0, Math.min(MAX, +d.pos || 0)) * 1000 })
+			// What the chair says and whose it is, the server knows. Only who may not see the list (the audience of a stream) has to believe it, and never a visitor.
+			const c = call.conn.state?.chairs.find((x) => x.id === +d.id), p = call.conn.sessions.find((x) => x.sid === from)
+			if (!c && (!p || /^guest/.test(p.actor))) return
+			const k = c ?? d, seconds = Math.min(MAX + 2, +k.seconds || 1)
+			if (+d.pos >= seconds) return
+			seen.current = +d.run; who.current = from
+			setAfter(null); setNow({ id: +d.id, name: String(k.name).slice(0, 128), actor: String(k.actor ?? '').slice(0, 64), at: +k.at || 0, seconds, body: String(k.body ?? '').slice(0, 4000), lang: String(k.lang ?? '').slice(0, 3), mine: false, run: +d.run, since: Date.now() - Math.max(0, Math.min(MAX, +d.pos || 0)) * 1000 })
 		})
 		return () => { off(); call.chair = false }
 	}, [call])
@@ -151,6 +158,10 @@ export function useChair(call: Call) {
 		const { mine, since, ...x } = now, tell = () => call.transport?.send({ k: 'ch', ...x, pos: (Date.now() - since) / 1000 })
 		tell(); const i = setInterval(tell, 1500); return () => clearInterval(i)
 	}, [now])
+	const end = (all: boolean) => { const x = live.current; if (!x) return; if (all) call.transport?.send({ k: 'ch', stop: x.run }); setAfter(x); setNow(null) }
+	// Nobody waits for a window that can not play it, or that is too small to show it.
+	useEffect(() => { if (!now) return; const i = setTimeout(() => end(false), now.since + (now.seconds + 12) * 1000 - Date.now()); return () => clearTimeout(i) }, [now?.run])
+	useEffect(() => { setNow(null); setAfter(null) }, [group])
 	return {
 		now, after, forget: () => setAfter(null),
 		start: async (c: Chair) => {
@@ -158,7 +169,7 @@ export function useChair(call: Call) {
 			setAfter(null); setNow({ id: c.id, name: c.name, actor: c.actor, at: c.at, seconds: c.seconds, body: c.body.slice(0, 4000), lang: c.lang, mine: true, run: 1 + Math.floor(Math.random() * 1e9), since: Date.now() })
 		},
 		/** Ends it here, and for everybody when `all`. */
-		end: (all: boolean) => { const x = live.current; if (!x) return; if (all) call.transport?.send({ k: 'ch', stop: x.run }); setAfter(x); setNow(null) },
+		end,
 	}
 }
 
@@ -182,9 +193,7 @@ export function ChairSpeaks({ x, call, conn, s, member }: { x: ReturnType<typeof
 		again(4)
 		const ask = asker(conn, s.speech)
 		if (tongue.read && c.body && c.lang !== tongue.read && ask) ask({ key: 'ch' + c.id, id: 0, body: c.body.slice(0, 900), lang: c.lang } as any, tongue.read).then((r: any) => { if (!off) setOther(r.body ?? '') }).catch(() => {})
-		// Nobody waits for a window that can not play it.
-		const last = setTimeout(() => x.end(false), (c.seconds + 12) * 1000)
-		return () => { off = true; clearTimeout(last) }
+		return () => { off = true }
 	}, [c?.run])
 	useEffect(() => { const el = v.current; if (!el || !src) return; el.volume = loudness(); const i = setInterval(() => { setAt(el.currentTime); el.volume = loudness() }, 100); el.play().catch(() => { el.muted = true; el.play().catch(() => {}) }); return () => clearInterval(i) }, [src])
 	if (answer) return <Studio call={call} name={s.me.name} title={t('Answer {name}', { name: first(answer.name) })} hint={t('Only {name} and this room can watch it.', { name: first(answer.name) })} close={() => { setAnswer(null); x.forget() }} send={async (f) => { await conn.act('POST', `/chairs/${answer.id}/answer`, f); toast(t('Your answer is on its way to {name}.', { name: first(answer.name) })) }} />

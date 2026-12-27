@@ -99,11 +99,13 @@ function useFaces(seats: Seat[], call: Call, conn: RoomConn) {
 	useEffect(() => () => { vids.current.forEach((v) => { v.srcObject = null }) }, [])
 	return { cv, draw: () => {
 		const g = cv.getContext('2d')!
+		for (const [id, v] of vids.current) if (!now.current.some((p) => p.id === id)) { v.srcObject = null; vids.current.delete(id) }
 		now.current.slice(0, MOST).forEach((p, i) => {
 			const x = (i % 4) * 192, y = Math.floor(i / 4) * 192, me = p.sid === conn.sid, s = conn.sessions.find((o) => o.sid === p.sid)
 			const track = me ? (call.cam?.enabled ? call.cam : null) : s?.cam ? call.transport?.remotes.get(p.sid)?.cam.getVideoTracks()[0] ?? null : null
 			let v = vids.current.get(p.id)
 			if (track && (v?.srcObject as MediaStream | null)?.getTracks()[0] !== track) { v ??= document.createElement('video'); v.muted = true; v.playsInline = true; v.srcObject = new MediaStream([track]); v.play().catch(() => {}); vids.current.set(p.id, v) }
+			else if (!track && v) { v.srcObject = null; vids.current.delete(p.id) }
 			g.save(); g.beginPath(); g.rect(x, y, 192, 192); g.clip()
 			if (track && v && v.readyState > 1 && v.videoWidth) {
 				const side = Math.min(v.videoWidth, v.videoHeight)

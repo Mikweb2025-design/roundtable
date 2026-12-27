@@ -11,7 +11,7 @@ import { roomFor } from './popup'
 import { prefixed, wrapped, type Picked } from './logic'
 import { FileCard, FilePicker, systemText } from './files'
 import type { Message, State, Talk } from './types'
-import { Avatar, Icon, Later, Modal, attempt, focus, toast, useBack, useCalm } from './ui'
+import { Avatar, Icon, Later, Modal, attempt, explain, focus, toast, useBack, useCalm } from './ui'
 import { Recorder, Voice, taped } from './memo'
 import { Pics, albums, isPic } from './light'
 import { WellCard } from './wellcard'
@@ -102,7 +102,7 @@ export function Forward({ m, album, conn, close, done = close }: { m: Message, a
 		w.busy = true
 		void attempt(async () => { for (; w.i < l.length; w.i++) await conn.api('POST', `/messages/${l[w.i].id}/forward`, { to: c.token, album: w.as, n: w.i }); toast(t('Forwarded to {name}', { name: c.name })); done() }).then(() => { w.busy = false })
 	}
-	useEffect(() => { api<{ chats: Talk[] }>('GET', '/chats').then((r) => setList(r.chats)).catch(() => setList([])) }, [])
+	useEffect(() => { api<{ chats: Talk[] }>('GET', '/chats').then((r) => setList(r.chats)).catch((e) => { toast(explain(e)); close() }) }, [])
 	return <Modal title={t('Forward to')} onClose={close}><div class="rtv-picker"><input type="search" ref={focus as any} value={q} placeholder={t('Find a conversation')} aria-label={t('Find a conversation')} onInput={(e) => setQ(e.currentTarget.value)} />
 		{!list ? <div class="rtv-wait" /> : <ul>{list.filter((c) => c.token !== conn.token && c.name.toLowerCase().includes(q.toLowerCase())).slice(0, 40).map((c) => <li key={c.token}><button onClick={() => go(c)}><Avatar id={c.with} name={c.name} size={30} /><span>{c.name}</span></button></li>)}</ul>}</div></Modal>
 }
@@ -199,7 +199,7 @@ function Write({ conn, s, thread = 0, reply, setReply, edit, setEdit, sent, take
 	const put = (f: Iterable<File> | null | undefined) => { if (conn.member) { tray.add(f); ta.current?.focus({ preventScroll: true }) } }
 	if (take) take.current = put
 	// Handed over by another app of this phone.
-	useEffect(() => { if (!thread && handed.token === conn.token) { const { files, text: x } = handed; handed.token = ''; handed.files = []; handed.text = ''; tray.add(files); if (x) setText(x) } }, [])
+	useEffect(() => { if (!thread && handed.token === conn.token) { const { files, text: x } = handed; handed.token = ''; handed.files = []; handed.text = ''; tray.add(files); if (x) setText(text.trim() ? text + '\n' + x : x) } }, [])
 	const now = useRef({ edit, reply }); now.current = { edit, reply }
 	const setText = (v: string) => { set(v); if (!edit) draft(key, v) }
 	useEffect(() => { const l = fields.get(key) ?? new Set(), f = (v: string) => { if (!now.current.edit) set(v) }; fields.set(key, l); l.add(f); return () => { l.delete(f); if (!l.size) fields.delete(key) } }, [key])
@@ -310,7 +310,7 @@ function Write({ conn, s, thread = 0, reply, setReply, edit, setEdit, sent, take
 		{last && !some && pop !== 'voice' && !s.messages.some((m) => m.id === last.id && m.deleted) && <div class="undo" role="status"><span>{t('Sent')}</span><button type="button" onClick={undo}><Icon name="again" />{t('Take it back')}</button></div>}
 		{asking && mine && <div class="says" role="listbox" aria-label={t('My phrases')}>{fits.map((x, i) => <span key={x} class={i === hint ? 'on' : ''}><button type="button" role="option" aria-selected={i === hint} dir="auto" onMouseDown={(e) => e.preventDefault()} onClick={() => phrase(x)}>{x}</button><button type="button" class="rtv-ib" aria-label={t('Forget “{text}”', { text: x.slice(0, 40) })} title={t('Forget it')} onMouseDown={(e) => e.preventDefault()} onClick={() => keepAll({ drop: x })}><Icon name="x" /></button></span>)}{!mine.length && <small>{t('No phrases yet. Write a sentence you often need, then press + and “Keep as a phrase”.')}</small>}</div>}
 		{ideas && !text && <div class="ideas" aria-live="polite">{!ideas.length ? <small class="think"><Icon name="spark" />{t('Thinking of an answer …')}</small> : <>{ideas.map((x) => <button type="button" key={x} dir="auto" onClick={() => { setIdeas(null); phrase(x) }}>{x}</button>)}<button type="button" class="rtv-ib" aria-label={t('Close')} onClick={() => setIdeas(null)}><Icon name="x" /></button></>}</div>}
-		{waiting.map((l) => <p class="ctx" key={l.id}><Icon name="clock" /><span><b>{when(l.at)}</b> {plain(l.body).slice(0, 90)}</span><button type="button" class="rtv-ib" aria-label={t('Do not send')} title={t('Do not send')} onClick={() => attempt(async () => { try { await conn.act('DELETE', `/later/${l.id}`) } catch (e) { void conn.refresh(); throw e } if (!text) setText(l.body) })}><Icon name="x" /></button></p>)}
+		{waiting.map((l) => <p class="ctx" key={l.id}><Icon name="clock" /><span><b>{when(l.at)}</b> {plain(l.body).slice(0, 90)}</span><button type="button" class="rtv-ib" aria-label={t('Do not send')} title={t('Do not send')} onClick={() => attempt(async () => { try { await conn.act('DELETE', `/later/${l.id}`) } catch (e) { void conn.refresh(); throw e } back(l.body, null) })}><Icon name="x" /></button></p>)}
 		{(reply || edit) && <p class="ctx"><Icon name={edit ? 'edit' : 'reply'} /><span><b>{edit ? t('Editing your message') : reply!.name}</b> {edit && conn.now() - edit.at > 60 ? t('The old words stay readable under “edited”.') : plain((edit ?? reply)!.body).slice(0, 90)}</span><button type="button" class="rtv-ib" aria-label={t('Cancel')} onClick={() => { edit ? leaveEdit() : setReply?.(null) }}><Icon name="x" /></button></p>}
 		{full && <Tray tray={tray} original={original} setOriginal={setOriginal} busy={packing} more={() => (tray.items.every((x) => x.pic || x.film) ? pics : up).current?.click()} />}
 		{hints.length > 0 && <ul class="hints" role="listbox">{hints.map((m, i) => <li key={m.id || 'all'} role="option" aria-selected={i === hint}><button type="button" onMouseDown={(e) => { e.preventDefault(); mention(m) }}><Avatar id={m.id} name={m.name} size={24} />{m.name}</button></li>)}</ul>}

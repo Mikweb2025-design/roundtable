@@ -4,7 +4,7 @@ import { Rich } from './rich'
 import { call as api, type RoomConn } from './room'
 import { SEALS } from './sealed'
 import type { Message, Talk } from './types'
-import { Icon, Modal, attempt, focus } from './ui'
+import { Icon, Modal, attempt, explain, toast, focus } from './ui'
 
 /** A list for everybody. Enter makes the next line, and several pasted lines become several things to do. */
 export function ListForm({ conn, thread, first, close, done }: { conn: RoomConn, thread: number, first: string, close: () => void, done: () => void }) {
@@ -28,7 +28,7 @@ export function SealPicker({ pick, close }: { pick: (k: string) => void, close: 
 /** What a message said before. */
 export function Was({ m, conn, names, close }: { m: Message, conn: RoomConn, names: string[], close: () => void }) {
 	const [l, set] = useState<{ at: number, body: string }[] | null>(null)
-	useEffect(() => { conn.api('GET', `/messages/${m.id}/was`).then(set).catch(() => set([])) }, [m.id, m.body])
+	useEffect(() => { conn.api('GET', `/messages/${m.id}/was`).then(set).catch((e) => { toast(explain(e)); close() }) }, [m.id, m.body])
 	return <Modal title={t('What it said before')} onClose={close}>{!l ? <div class="rtv-wait" /> : <ol class="rtv-was">{l.map((x) => <li key={x.at}><small>{when(x.at)}</small><div dir="auto"><Rich text={x.body} names={names} /></div></li>)}<li class="now"><small>{t('Now')}</small><div dir="auto"><Rich text={m.body} names={names} /></div></li></ol>}</Modal>
 }
 

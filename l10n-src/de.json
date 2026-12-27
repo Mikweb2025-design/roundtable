@@ -2080,5 +2080,6 @@
  "This Nextcloud has no speech recognition. You can still look for files here.": "Diese Nextcloud hat keine Spracherkennung. Suchen kannst du hier trotzdem.",
  "It is listening for the documents you mention.": "Es hört gerade auf Dokumente, die ihr erwähnt.",
  "On: it comes up while you talk about it. Look for it or switch it off here. Key F.": "An: Sie erscheint, während ihr darüber sprecht. Hier suchen oder ausschalten. Taste F.",
- "Off: no file comes up by itself. Look for it or switch it on here. Key F.": "Aus: Es erscheint nichts von selbst. Hier suchen oder einschalten. Taste F."
+ "Off: no file comes up by itself. Look for it or switch it on here. Key F.": "Aus: Es erscheint nichts von selbst. Hier suchen oder einschalten. Taste F.",
+ "Not everything could be handed over. There may be too little space on this device.": "Nicht alles konnte übergeben werden. Vielleicht ist auf diesem Gerät zu wenig Platz."
 }

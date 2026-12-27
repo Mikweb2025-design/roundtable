@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.33.1
+Messages
+- What is stored counts as done, even when the line drops right afterwards: “send later”, questions and topics are no longer made twice, and a reaction does not jump back
+- An answer of the server that breaks off no longer leaves an empty message behind
+- Taking back or deleting a message no longer makes the phones of the others ring again for the one before
+- Words shared from another app of the phone, or of a message that is not to be sent later after all, are put beside what you had begun to write instead of replacing it or getting lost
+- A touch on a notification opens the conversation, also when an invitation page is open
+- Lists say when they could not be loaded, instead of “nothing found”
+- Notifications only show “on” when the server knows the device; “do not disturb” ends, even if there was a short failure at that moment
+
+Calls
+- A chair that speaks ends in every window, also in the small call and when groups open; nobody can put words into its mouth
+- While you film an answer to somebody who was not there, the others in the call do not hear it
+- The sword and the opinion scale find you again after the computer has slept
+- A second touch on “share screen” no longer leaves the first one running
+- Notes are those of the meeting, not of somebody who looked in again afterwards
+- Events that say how long they take, not when they end, count as busy when a time is looked for
+- Groups can be closed on Oracle
+- “The right file” no longer shows up when a budget or a programme is only mentioned in passing, and never with notes of other meetings
+
+Faster
+- The background almost rests while the map covers it, the grail rests when nothing is poured
+- Growing captions and ten people on the opinion scale redraw the call a few times a second, no longer for every letter and every step
+- The page with the tables only fetches what has changed; the last words of a long call are found without sorting all of them
+- Names in messages are searched with one prepared pattern, notifications ask once for all phones
+
 ## 0.33.0
 - “The right file” now also finds a document by what stands in it: “the invoice from Hollmann” brings up `scan0012.pdf`. Your own browser reads your 300 latest documents quietly in the background; only their words are kept on your server, only for you, without numbers
 - New: switch it on or off with one touch, in the call menu, in its window (key F) or right on the card. It holds on all your devices, and switched off it forgets what it knew about your files

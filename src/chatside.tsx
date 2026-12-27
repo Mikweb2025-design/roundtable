@@ -11,7 +11,7 @@ import { PickPortrait, RoomPortrait, setPortrait } from './portrait'
 import { canPush, pushState, setPush, type PushState } from './pwa'
 import { call as api, type RoomConn } from './room'
 import type { Level, Message, Person, State, Talk } from './types'
-import { Icon, Modal, Switch, attempt, unsent } from './ui'
+import { Icon, Modal, Switch, attempt, explain, toast, unsent } from './ui'
 
 export function Group({ close, open, group, first = [] }: { close: () => void, open: (t: string) => void, group?: boolean, first?: Person[] }) {
 	const [who, setWho] = useState<Person[]>(first), [name, setName] = useState(''), [face, setFace] = useState<{ b: Blob, src: string } | null>(null), [busy, setBusy] = useState(false)
@@ -40,7 +40,7 @@ export function Details({ conn, s, c, close, left, open }: { open: (t: string) =
 	const [shared, setShared] = useState<{ files: Message[], links: { url: string, name: string, at: number, id: number }[] } | null>(null), [push, setPushed] = useState<PushState>('no'), [sure, setSure] = useState(false), [group, setGroup] = useState(false)
 	// Only what was handed around changes this list, not every word.
 	const handed = s.messages.filter((m) => m.kind === 'file' || m.body.includes('http')).map((m) => m.id + (m.deleted ? 'x' : '')).join()
-	useEffect(() => { let on = true; conn.api('GET', '/shared').then((r) => { if (on) setShared({ ...r, files: r.files.filter((m: Message) => !m.meta?.voice) }) }).catch(() => { if (on) setShared({ files: [], links: [] }) }); return () => { on = false } }, [conn.token, handed])
+	useEffect(() => { let on = true; conn.api('GET', '/shared').then((r) => { if (on) setShared({ ...r, files: r.files.filter((m: Message) => !m.meta?.voice) }) }).catch((e) => { if (on) toast(explain(e)) }); return () => { on = false } }, [conn.token, handed])
 	useEffect(() => { pushState().then(setPushed) }, [])
 	const mine = (b: object) => attempt(async () => { await conn.act('PUT', '/mine', b); dispatchEvent(new Event('rtv-chats')) }), two = s.room.kind === 'direct'
 	const [look, setLook] = useState(0), pics = (shared?.files ?? []).filter(isPic), docs = (shared?.files ?? []).filter((m) => !isPic(m))

@@ -11,25 +11,26 @@ const text = (x: unknown, n: number) => (typeof x === 'string' ? x.slice(0, n) :
 /** Keeps the question and where everybody stands. It lives only in the browsers of this call. */
 export function useGauge(call: Call, group: number) {
 	const [g, set] = useState<Gauge | null>(null), now = useRef(g), closed = useRef(new Set<string>())
-	now.current = g
-	const me = call.conn.sid
-	const put = (x: Gauge | null) => { now.current = x; set(x) }
-	const tell = (x: Gauge) => { call.transport?.send({ k: 'gq', id: x.id, q: x.q, a: x.a, b: x.b, by: x.by }); if (me in x.pos) call.transport?.send({ k: 'gp', id: x.id, v: x.pos[me] }) }
+	const me = () => call.conn.sid, drawn = useRef(0), soon = useRef(0)
+	const put = (x: Gauge | null) => { clearTimeout(soon.current); soon.current = 0; now.current = x; drawn.current = Date.now(); set(x) }
+	/** Ten people who push at once are not ten pictures of the whole stage for every step. */
+	const glide = (x: Gauge) => { now.current = x; if (Date.now() - drawn.current > 90) put(x); else soon.current ||= window.setTimeout(() => put(now.current), 90) }
+	const tell = (x: Gauge) => { call.transport?.send({ k: 'gq', id: x.id, q: x.q, a: x.a, b: x.b, by: x.by }); if (me() in x.pos) call.transport?.send({ k: 'gp', id: x.id, v: x.pos[me()] }) }
 	useEffect(() => {
 		const off = [
 			call.on('gq', (_, d) => { const id = text(d.id, 40); if (!id || closed.current.has(id)) return; const x = now.current; if (!x || (x.id !== id && x.id < id)) put({ id, q: text(d.q, 200), a: text(d.a, 40), b: text(d.b, 40), by: text(d.by, 60), pos: {} }) }),
-			call.on('gp', (from, d) => { const x = now.current; if (x && x.id === d.id && typeof d.v === 'number' && d.v >= 0 && d.v <= 1) put({ ...x, pos: { ...x.pos, [from]: d.v } }) }),
+			call.on('gp', (from, d) => { const x = now.current; if (x && x.id === d.id && typeof d.v === 'number' && d.v >= 0 && d.v <= 1) glide({ ...x, pos: { ...x.pos, [from]: d.v } }) }),
 			call.on('gx', (_, d) => { const id = text(d.id, 40); closed.current.add(id); if (now.current?.id === id) put(null) }),
 		]
 		// Who comes later learns it from everybody who is already here.
 		const i = setInterval(() => { if (now.current) tell(now.current) }, 3000)
-		return () => { off.forEach((f) => f()); clearInterval(i) }
+		return () => { off.forEach((f) => f()); clearInterval(i); clearTimeout(soon.current) }
 	}, [call])
 	useEffect(() => { put(null) }, [group]) // what a group weighs up stays in the group
 	const last = useRef(0), later = useRef(0)
 	return { g,
-		ask: (q: string, a: string, b: string, by: string) => { const x = { id: Date.now().toString(36) + me.slice(0, 4), q, a, b, by, pos: {} }; put(x); tell(x) },
-		move: (v: number) => { const x = now.current; if (!x) return; put({ ...x, pos: { ...x.pos, [me]: v } }); clearTimeout(later.current); const send = () => { last.current = Date.now(); call.transport?.send({ k: 'gp', id: x.id, v }) }; if (Date.now() - last.current > 70) send(); else later.current = window.setTimeout(send, 80) },
+		ask: (q: string, a: string, b: string, by: string) => { const x = { id: Date.now().toString(36) + me().slice(0, 4), q, a, b, by, pos: {} }; put(x); tell(x) },
+		move: (v: number) => { const x = now.current; if (!x) return; put({ ...x, pos: { ...x.pos, [me()]: v } }); clearTimeout(later.current); const send = () => { last.current = Date.now(); call.transport?.send({ k: 'gp', id: x.id, v }) }; if (Date.now() - last.current > 70) send(); else later.current = window.setTimeout(send, 80) },
 		close: () => { const x = now.current; if (!x) return; closed.current.add(x.id); call.transport?.send({ k: 'gx', id: x.id }); put(null) } }
 }
 

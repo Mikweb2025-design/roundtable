@@ -32,7 +32,7 @@ export interface State { changed?: number, outside: Outsider[], raven: Raven | n
 export interface Session { sid: string, actor: string, name: string, inCall: boolean, admitted: boolean, queue: number, joinedAt: number, group?: number, mic?: boolean, cam?: boolean, screen?: boolean, rec?: boolean, direct?: boolean, hand?: number, here?: boolean, typing?: number }
 export interface HomePoint { id: number, title: string, minutes: number, state: Point['state'], mine: '' | 'ok' | 'talk', callMe: boolean }
 export interface HomeRoom { token: string, name: string, kind: 'space' | 'meeting', hue: number, picture?: string, state: string, startsAt: number, endsAt: number, plannedEnd: number, savedMin: number, unread: number, live: { since: number, people: string[] } | null, points: HomePoint[], activeAt: number, role: string }
-export interface Home { now: number, rooms: HomeRoom[], day: { title: string, start: number, end: number, location: string, token: string, allDay: boolean }[], savedMinutes: number, tasks: { id: number, title: string, due: string, room: string, token: string }[] }
+export interface Home { now: number, mark?: string, same?: boolean, rooms: HomeRoom[], day: { title: string, start: number, end: number, location: string, token: string, allDay: boolean }[], savedMinutes: number, tasks: { id: number, title: string, due: string, room: string, token: string }[] }
 /** `mail` is the address of somebody without an account. */
 export interface Person { id: string, name: string, group?: boolean, mail?: string }
 /** Somebody without an account who takes part: said yes, or was here through the invitation. */

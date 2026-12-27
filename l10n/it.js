@@ -1166,6 +1166,7 @@ OC.L10N.register(
     "Start a conversation": "Inizia una conversazione",
     "You have read everything.": "Hai letto tutto.",
     "No conversations yet. Press + and write to somebody.": "Ancora nessuna conversazione. Premi + e scrivi a qualcuno.",
+    "Not everything could be handed over. There may be too little space on this device.": "Non è stato possibile passare tutto. Forse su questo dispositivo manca spazio.",
     "Who is this for?": "Per chi è?",
     "Only you can read this.": "Solo tu puoi leggerlo.",
     "is here now": "è qui adesso",

@@ -4,7 +4,7 @@ import { plain } from './rich'
 import { call as api, type RoomConn } from './room'
 import { Forward, type Act } from './talk'
 import type { Found, Message, State } from './types'
-import { Icon, attempt, toast } from './ui'
+import { Icon, attempt, explain, toast } from './ui'
 import { WALLS, picture, setWall, wall } from './walls'
 
 /** Looks for a word in this conversation, also where nothing has been drawn yet, and walks from place to place. */
@@ -14,7 +14,7 @@ export function Find({ conn, go, close }: { conn: RoomConn, go: (m: Found) => Pr
 	useEffect(() => {
 		if (word.length < 2) { setHits(null); mark(null, ''); return }
 		let on = true; run.current++
-		const i = setTimeout(() => api<Found[]>('GET', `/chats/search?q=${encodeURIComponent(word)}&token=${conn.token}`).then((l) => { if (on) { setHits(l); show(l, 0) } }).catch(() => on && setHits([])), 260)
+		const i = setTimeout(() => api<Found[]>('GET', `/chats/search?q=${encodeURIComponent(word)}&token=${conn.token}`).then((l) => { if (on) { setHits(l); show(l, 0) } }).catch((e) => { if (on) { setHits(null); toast(explain(e)) } }), 260)
 		return () => { on = false; clearTimeout(i) }
 	}, [word])
 	const show = async (l: Found[], i: number) => { const mine = ++run.current; setAt(i); const m = l[i]; if (!m) return mark(null, ''); const id = await go(m); if (mine === run.current) mark(document.getElementById(id), word) }

@@ -39,7 +39,7 @@ class HeraldService {
 	}
 
 	/** The last meeting that is over. Somebody who only looked in again afterwards has not held a new one. */
-	private function call(array $room): ?array {
+	public function call(array $room): ?array {
 		$done = $this->db->all('rtv_calls', ['room_id' => $room['id'], 'ended_at' => ['>', 0]], 'id', true, 12);
 		foreach ($done as $c) {
 			if ($this->holds($c)) {

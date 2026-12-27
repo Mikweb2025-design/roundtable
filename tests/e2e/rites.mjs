@@ -29,7 +29,8 @@ try {
 	await A.page.locator('.rtv-grail .cupb').click(); await wait(2500); await A.page.screenshot({ path: `${dir}/r2-grail.png` }); ok('really drawn', await drawn(A, '.rtv-grail')); ok('its buttons can be reached', await reach(A, '.rtv-grail'))
 	ok('view buttons stay reachable', await reach(A, '.rtv-stage > header'))
 	php('say', tk, 'Sofia', 'Then the place is the harbour garden and the budget is three thousand euros, agreed.'); ok('it never fills to the brim alone', await until(async () => (await state()).call.grail.fill === 85, 45000), JSON.stringify((await state()).call.grail)); ok('nothing is won yet', !(await state()).call.grail.won)
-	// the seal
+	// the seal. Papers left by other tests may lie on the table; this is not about them.
+	await http(A, 'PUT', '/finder', JSON.stringify({ on: false })); await A.page.locator('.rtv-found, .rtv-finder').getByRole('button', { name: /close|dismiss/i }).first().click({ timeout: 1500 }).catch(() => {})
 	await api(A, 'POST', R + '/moments', { kind: 'decision', body: 'The summer party is on 20 June in the harbour garden.' }); await api(A, 'POST', R + '/moments', { kind: 'note', body: 'Bring lights' })
 	const [d, note] = (await state()).moments.slice(-2); ok('only decisions are sealed', (await http(A, 'POST', R + '/seal', JSON.stringify({ id: note.id }))) === 404)
 	await api(A, 'DELETE', `${R}/moments/${note.id}`); await A.page.locator('.rtv-last').getByRole('button', { name: 'Seal it together' }).click()

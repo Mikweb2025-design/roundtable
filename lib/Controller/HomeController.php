@@ -37,8 +37,8 @@ class HomeController extends Base {
 	}
 
 	#[NoAdminRequired]
-	public function home(int $from = 0, int $to = 0): JSONResponse {
-		return $this->answer(function () use ($from, $to): array {
+	public function home(int $from = 0, int $to = 0, string $have = ''): JSONResponse {
+		return $this->answer(function () use ($from, $to, $have): array {
 			$now = time();
 			$from = $from ?: $now - 3600;
 			$to = min($to ?: $now + 86400, $from + 8 * 86400);
@@ -80,7 +80,10 @@ class HomeController extends Base {
 					$tasks[] = ['id' => $m['id'], 'title' => $m['body'], 'due' => $m['due'], 'room' => $names[$m['room_id']]['name'], 'token' => $names[$m['room_id']]['token']];
 				}
 			}
-			return ['now' => $now, 'rooms' => $out, 'day' => $this->calendar->agendaSoon($this->userId, $from, $to, md5(json_encode(array_map(fn ($r) => [$r['id'], $r['state'], $r['name'], $r['starts_at'], $r['ends_at']], $rows), JSON_THROW_ON_ERROR))), 'savedMinutes' => $saved, 'tasks' => $tasks];
+			$all = ['rooms' => $out, 'day' => $this->calendar->agendaSoon($this->userId, $from, $to, md5(json_encode(array_map(fn ($r) => [$r['id'], $r['state'], $r['name'], $r['starts_at'], $r['ends_at']], $rows), JSON_THROW_ON_ERROR))), 'savedMinutes' => $saved, 'tasks' => $tasks];
+			$mark = md5(json_encode($all, JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE));
+			// Whoever has it already is not sent it again.
+			return $mark === $have ? ['now' => $now, 'same' => true] : ['now' => $now, 'mark' => $mark] + $all;
 		});
 	}
 

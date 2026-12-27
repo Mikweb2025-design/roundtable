@@ -80,7 +80,11 @@ export async function setPush(on: boolean): Promise<PushState> {
 		for (let i = 0; !reg.active && i < 50; i++) await new Promise((ok) => setTimeout(ok, 100))
 		await tell(await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes(key) })); again = true
 		return 'on'
-	} catch { return pushState() }
+	} catch (e) {
+		// Without the server knowing this device nothing would ever arrive: then it must not say “on”.
+		if (on) await worker?.then((r) => r.pushManager.getSubscription()).then((s) => s?.unsubscribe()).catch(() => {})
+		dispatchEvent(new CustomEvent('rtv-failed', { detail: e })); return pushState()
+	}
 }
 export const badge = (n: number) => { const x = navigator as any; try { (n ? x.setAppBadge?.(n) : x.clearAppBadge?.())?.catch?.(() => {}) } catch { /* not everywhere */ } }
 

@@ -292,7 +292,7 @@ export type Layout = 'grid' | 'focus' | 'table' | 'wall' | 'stars'
 const VIEWS = (): [Layout, string][] => [['grid', t('Everyone')], ['focus', t('Speaker')], ['table', t('Round table')], ['wall', t('Panorama')], ['stars', t('Constellation')]]
 const worldName: Record<World, () => string> = { dusk: () => t('Dusk'), aurora: () => t('Northern lights'), sea: () => t('Under the sea'), cosmos: () => t('Among the stars'), rain: () => t('Rain on the window') }
 export function Stage({ call, conn, s, mini, expand, leave }: { call: Call, conn: RoomConn, s: State, mini: boolean, expand: () => void, leave: (over?: boolean) => void }) {
-	const chair = useChair(call)
+	const chair = useChair(call, conn.sessions.find((x) => x.sid === conn.sid)?.group ?? 0)
 	const merlin = useMerlin(call, conn, s, conn.sessions.find((x) => x.sid === conn.sid)?.group ?? 0)
 	const [goal, setGoal] = useState(false), [skyAsk, setSkyAsk] = useState(false), [horn, setHorn] = useState(false), [raven, setRaven] = useState(false)
 	const gauge = useGauge(call, conn.sessions.find((x) => x.sid === conn.sid)?.group ?? 0), [asking, setAsking] = useState(false), [again, setAgain] = useState(false), [agenda, setAgenda] = useState(false)
@@ -434,7 +434,7 @@ export function Stage({ call, conn, s, mini, expand, leave }: { call: Call, conn
 	useEffect(() => call.on('rm', (from) => { const x = names.current.find((p) => p.sid === from); if (x) setMapFrom(x.name) }), [call])
 	useEffect(() => { if (!s.call?.quests) setAwayQ(false) }, [!s.call?.quests])
 	// Everything a call can need is fetched early, so an update of the app during the call takes nothing away.
-	useEffect(() => { const i = setTimeout(() => { for (const get of [() => import('./mirror'), () => import('./knight'), () => import('./quests'), () => import('./joust'), () => import('./realm')]) void get().catch(() => {}) }, 7000); return () => clearTimeout(i) }, [])
+	useEffect(() => { if ((navigator as any).connection?.saveData) return; const i = setTimeout(() => { for (const get of [() => import('./mirror'), () => import('./knight'), () => import('./quests'), () => import('./joust'), () => import('./realm')]) void get().catch(() => {}) }, 7000); return () => clearTimeout(i) }, [])
 	const glass = s.call?.mirror ?? null, mirrorUp = !!glass && glass.state !== 'whole' && glass.state !== 'broken'
 	// Joining does not wait for these, but they are here before anybody needs them, even if the app is updated during the call.
 	useEffect(() => { const i = window.setTimeout(() => { void Promise.allSettled([import('./boardview'), import('./tape').then(() => conn.member && capable() ? import('./media/record') : null), ...(cast ? [import('./cast')] : [])]) }, 4000); return () => clearTimeout(i) }, [!!cast])
@@ -445,7 +445,7 @@ export function Stage({ call, conn, s, mini, expand, leave }: { call: Call, conn
 
 	return <div class={`rtv-stage ${mode}${panel && !mini ? ' with-panel' : ''}${split && !mini ? ' split' : ''}`} ref={stage} onMouseMove={lean}>
 		{mode === 'table' && round3 && <Banquet key="hall3" at={round3} room={room} />}
-		{!mini && <Air key={'g' + group} world={world} mood={mood} lamps={lamps} table={() => stage.current?.querySelector('.tbl') ?? null} />}
+		{!mini && <Air key={'g' + group} rest={map} world={world} mood={mood} lamps={lamps} table={() => stage.current?.querySelector('.tbl') ?? null} />}
 		{!mini && <header><div class="ti"><b>{s.room.name}</b><small title={call.transport?.kind === 'server' ? t('via media server') : t('direct, end to end')}>{s.call ? clock(now - s.call.startedAt) : ''}</small></div>{cast && <OfCast key="OnAir" of="OnAir" cast={cast} now={now} />}<Lamp s={s} all={all} /><Rail s={s} conn={conn} now={now} ready={(pulse.count.find((x) => x[0] === 'on')?.[1] ?? 0) * 2 > all.length} ask={() => setAgenda(!agenda)} />
 			{absent.length > 0 && absent.length < 30 && !cast && !split && <button class="rtv-hornb" aria-label={t('Call in who is missing')} title={t('Missing: {names}', { names: absent.slice(0, 5).map((m) => m.name).join(', ') })} onClick={() => setHorn(true)}><Icon name="horn" /><i>{absent.length}</i></button>}
 			<button class="rtv-viewb" data-opens aria-label={t('View')} title={t('View')} aria-expanded={views} onClick={() => { setViews(!views); setMore(false) }}><Icon name={layout} /></button></header>}
@@ -486,7 +486,7 @@ export function Stage({ call, conn, s, mini, expand, leave }: { call: Call, conn
 			<GroupBar conn={conn} s={s} call={call} mine={group} now={now} open={() => setPanel('groups')} />
 			<CatchUp s={s} call={call} conn={conn} />
 			<Vow call={call} conn={conn} s={s} />
-			{!group && <><ChairOffer x={chair} s={s} all={all} conn={conn} /><ChairSpeaks x={chair} call={call} conn={conn} s={s} member={conn.member} /></>}
+			{!group && <ChairOffer x={chair} s={s} all={all} conn={conn} />}<ChairSpeaks x={chair} call={call} conn={conn} s={s} member={conn.member} />
 			{!mini && <Merlin x={merlin} conn={conn} s={s} />}{merlin.asking && <AskMerlin conn={conn} close={merlin.shut} on={merlin.on} listen={merlin.listen} show={merlin.show} />}
 			{finder.hit && <Found key={finder.hit.k} h={finder.hit} x={finder} conn={conn} s={s} aside={mini || (!!merlin.hit && !finder.hit.asked)} />}{finder.asking && <FinderBox x={finder} conn={conn} s={s} />}
 			<Grail s={s} conn={conn} call={call} group={group} leave={leave} editing={goal} edit={setGoal} /><SealRite s={s} conn={conn} group={group} away={awayS} setAway={setAwayS} />

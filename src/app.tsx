@@ -97,6 +97,7 @@ function App() {
 	const { home, load } = start.uid ? useHome(!token && !chat, chat) : { home: null, load: () => {} }
 	const callRef = useRef<{ call: Call | null, conn: RoomConn | null }>({ call: null, conn: null })
 	callRef.current = { call, conn: callConn }
+	useEffect(() => { const h = (e: Event) => toast(explain((e as CustomEvent).detail)); addEventListener('rtv-failed', h); return () => removeEventListener('rtv-failed', h) }, [])
 	useEffect(() => { const h = (e: Event) => toast(t('“{name}” was not sent. Open the conversation to try again.', { name: (e as CustomEvent).detail })); addEventListener('rtv-unsent', h); return () => removeEventListener('rtv-unsent', h) }, [])
 	/** The livestream this window has already been in; it does not pull anybody back in. */
 	const [seen, setSeen] = useState(0)

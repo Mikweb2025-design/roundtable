@@ -349,15 +349,18 @@ export class Call {
 		this.awayAt = Date.now(); this.transport?.send({ k: 'away', on }); this.conn.emit()
 	}
 
+	private picking = false
 	async setScreen(on: boolean) {
 		if (on) {
+			if (this.picking) return // the window that asks which screen is open already
+			this.picking = true
 			try {
 				const s = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 15 }, audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }, systemAudio: 'exclude' } as DisplayMediaStreamOptions) // the sound of a tab, never that of the whole machine: the others would hear themselves
 				if (this.seat || this.ending) { s.getTracks().forEach((x) => x.stop()); return }
 				this.unfront(); this.hushTone(); this.push(); this.screen = s.getVideoTracks()[0]; this.tone = s.getAudioTracks()[0] ?? null
 				this.screen.contentHint = 'detail'
 				this.screen.onended = () => this.setScreen(false)
-			} catch { return }
+			} catch { return } finally { this.picking = false }
 		} else { const raw = this.front?.raw; this.unfront(); raw?.stop(); this.screen?.stop(); this.screen = null; this.hushTone() }
 		this.push(); this.flags()
 	}
@@ -441,8 +444,10 @@ export class Call {
 		if (old?.end) return // a late draft
 		const rest = this.captions.filter((x) => x !== old && at - x.at < 30)
 		this.captions = c.body ? old ? this.captions.map((x) => (x === old ? { ...c, sid, at } : x)) : [...rest, { ...c, sid, at }].slice(-12) : rest
-		this.conn.emit()
+		if (c.end || !old) this.conn.emit(); else this.soften ||= window.setTimeout(() => { this.soften = 0; this.conn.emit() }, 150)
 	}
+	/** Words that are still growing: a few pictures a second are enough for them. */
+	private soften = 0
 
 	private fly(emoji: string, sid: string) {
 		const f = { id: ++this.flyId, emoji, sid }

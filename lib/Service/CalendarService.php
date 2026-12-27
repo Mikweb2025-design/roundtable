@@ -338,9 +338,17 @@ class CalendarService {
 			foreach ($this->manager->searchForPrincipal($q) as $hit) {
 				foreach ($hit['objects'] ?? [] as $o) {
 					$s = $o['DTSTART'][0] ?? null;
-					$e = $o['DTEND'][0] ?? $s;
 					if (!$s instanceof \DateTimeInterface || ($o['STATUS'][0] ?? '') === 'CANCELLED') {
 						continue;
+					}
+					$e = $o['DTEND'][0] ?? null;
+					if (!$e instanceof \DateTimeInterface) { // some say how long it takes, not when it ends
+						try {
+							$long = $o['DURATION'][0] ?? ((string)($o['DTSTART'][1]['VALUE'] ?? '') === 'DATE' ? 'P1D' : 'PT0S');
+							$e = DateTimeImmutable::createFromInterface($s)->add($long instanceof \DateInterval ? $long : new \DateInterval(ltrim((string)$long, '+')));
+						} catch (\Throwable) {
+							$e = $s;
+						}
 					}
 					$loc = (string)($o['LOCATION'][0] ?? '');
 					$text = $loc . ' ' . (string)($o['DESCRIPTION'][0] ?? '');

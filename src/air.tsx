@@ -160,9 +160,9 @@ export type World = typeof WORLDS[number]
 export const loadWorld = (): World => { try { const w = localStorage.getItem('roundtable.world') as World; return WORLDS.includes(w) ? w : 'dusk' } catch { return 'dusk' } }
 export const saveWorld = (w: World) => { try { localStorage.setItem('roundtable.world', w) } catch { /* private window */ } }
 
-export function Air({ mood, lamps, table, world = 'dusk' }: { world?: World, mood: Mood, lamps?: () => HTMLElement[], table?: () => HTMLElement | null }) {
-	const c = useRef<HTMLCanvasElement>(null), now = useRef(mood), get = useRef({ lamps, table, world }), [ok, setOk] = useState(true)
-	now.current = mood; get.current = { lamps, table, world }
+export function Air({ mood, lamps, table, world = 'dusk', rest = false }: { world?: World, /** covered by something: almost still */ rest?: boolean, mood: Mood, lamps?: () => HTMLElement[], table?: () => HTMLElement | null }) {
+	const c = useRef<HTMLCanvasElement>(null), now = useRef(mood), get = useRef({ lamps, table, world, rest }), [ok, setOk] = useState(true)
+	now.current = mood; get.current = { lamps, table, world, rest }
 	useEffect(() => {
 		const cv = c.current!, small = document.createElement('canvas'); small.width = LAMPS * CELL; small.height = CELL
 		const pen = small.getContext('2d', { willReadFrequently: false })!
@@ -205,7 +205,7 @@ export function Air({ mood, lamps, table, world = 'dusk' }: { world?: World, moo
 			gl.uniform1f(u('phase'), m.phase); gl.uniform1f(u('late'), m.late); gl.uniform1f(u('ring'), m.ring)
 			const b = board
 			gl.uniform4f(u('table'), b ? b.left - o.left + b.width / 2 : 0, b ? b.top - o.top + b.height / 2 : 0, b ? b.width / 2 : 0, b ? b.height / 2 : 0)
-		}, { lost: () => setOk(false), scale: () => ({ dusk: table || lamps ? 0.6 : 0.5, aurora: 0.5, sea: 0.55, cosmos: 0.45, rain: 0.7 })[get.current.world], fps: () => (performance.now() - talk < 1500 || get.current.world === 'rain' ? 30 : 15) }) // while nobody speaks, the walls move slowly anyway
+		}, { lost: () => setOk(false), scale: () => ({ dusk: table || lamps ? 0.6 : 0.5, aurora: 0.5, sea: 0.55, cosmos: 0.45, rain: 0.7 })[get.current.world], fps: () => (get.current.rest ? 2 : performance.now() - talk < 1500 || get.current.world === 'rain' ? 30 : 15) }) // while nobody speaks, the walls move slowly anyway
 		setOk(!!s)
 		return () => s?.stop()
 	}, [])

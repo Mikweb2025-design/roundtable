@@ -9,8 +9,8 @@ const dayStart = (on = 0) => { const d = new Date(); d.setHours(0, 0, 0, 0); d.s
 /** What the page brought along: it is there before anything has been asked for. */
 let brought = boot().home ?? null
 export function useHome(active: boolean, idle = false) {
-	const [home, set] = useState<HomeData | null>(() => { const h = brought; brought = null; return h?.from === dayStart() ? h.data : null }), had = useRef(!!home)
-	const load = () => call<HomeData>('GET', `/home?from=${dayStart()}&to=${dayStart(1)}`).then(set).catch(() => {})
+	const [home, set] = useState<HomeData | null>(() => { const h = brought; brought = null; return h?.from === dayStart() ? h.data : null }), had = useRef(!!home), last = useRef(home); last.current = home
+	const load = () => call<HomeData>('GET', `/home?from=${dayStart()}&to=${dayStart(1)}&have=${last.current?.mark ?? ''}`).then((h) => set((was) => (h.same && was ? { ...was, now: h.now } : h.same ? was : h))).catch(() => {})
 	useEffect(() => {
 		if (idle) return // the chat has its own list
 		const early = (window as any).__rtvHome as Promise<HomeData> | undefined

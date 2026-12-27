@@ -86,7 +86,7 @@ void main() {
 }`
 
 /** A picture whose numbers glide to where they should be. */
-function Glow({ frag, cls, to, fps = 40 }: { frag: string, cls: string, to: Record<string, number>, fps?: number }) {
+function Glow({ frag, cls, to, fps = 40 }: { frag: string, cls: string, to: Record<string, number>, fps?: number | (() => number) }) {
 	const cv = useRef<HTMLCanvasElement>(null), [flat, setFlat] = useState(false), want = useRef(to), brush = useRef<ReturnType<typeof surface>>(null); want.current = to
 	useEffect(() => { if (still()) brush.current?.wake() })
 	useEffect(() => {
@@ -99,8 +99,9 @@ function Glow({ frag, cls, to, fps = 40 }: { frag: string, cls: string, to: Reco
 }
 export function Cup({ fill, won = false, cls = '' }: { fill: number, won?: boolean, cls?: string }) {
 	const last = useRef(fill), [pour, setPour] = useState(0)
+	const busy = useRef(false); busy.current = !!pour || won
 	useEffect(() => { if (fill === last.current) return; last.current = fill; setPour(1); const i = setTimeout(() => setPour(0), 1600); return () => clearTimeout(i) }, [fill])
-	return <Glow frag={GRAIL} cls={'rtv-cup ' + cls} to={{ fill: fill / 100, won: +won, pour }} />
+	return <Glow frag={GRAIL} cls={'rtv-cup ' + cls} to={{ fill: fill / 100, won: +won, pour }} fps={() => (busy.current ? 40 : 12)} />
 }
 export const Wax = ({ heat = 0, set = false, no = false, cls = '' }: { heat?: number, set?: boolean, no?: boolean, cls?: string }) => <Glow frag={WAX} cls={'rtv-wax ' + cls} to={{ heat, set: +set, no: +no }} />
 

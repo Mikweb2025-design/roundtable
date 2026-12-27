@@ -226,8 +226,10 @@ class BannerService {
 			if ($this->db->update('rtv_banners', ['till' => 0, 'state' => ''], ['id' => $b['id'], 'till' => $b['till']]) === 1 && $this->same($b, $now)) {
 				$service->setStatus($b['uid'], IUserStatus::OFFLINE, null, false); // whoever is there is online again with the next sign of life
 			}
-		} catch (\Throwable) {
+		} catch (\OCP\AppFramework\Db\DoesNotExistException) {
 			$this->db->update('rtv_banners', ['till' => 0, 'state' => ''], ['id' => $b['id'], 'till' => $b['till']]); // there is no status any more
+		} catch (\Throwable) {
+			// a short failure: the next look tries it again, or “do not disturb” would stay for ever
 		}
 	}
 

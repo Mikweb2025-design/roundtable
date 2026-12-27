@@ -42,7 +42,7 @@ class Db {
 			} elseif ($v === '') {
 				$q->andWhere($e->emptyString($col)); // Oracle keeps '' as NULL
 			} else {
-				$q->andWhere(in_array($col, ['people', 'body'], true) ? $e->eq($col, $this->param($q, $v), IQueryBuilder::PARAM_STR) : $e->eq($col, $this->param($q, $v))); // Oracle compares long texts only when told what they are
+				$q->andWhere(in_array($col, ['people', 'body', 'grps'], true) ? $e->eq($col, $this->param($q, $v), IQueryBuilder::PARAM_STR) : $e->eq($col, $this->param($q, $v))); // Oracle compares long texts only when told what they are
 			}
 		}
 	}

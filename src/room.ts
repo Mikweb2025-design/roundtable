@@ -11,7 +11,7 @@ export async function call<T = any>(method: string, path: string, body?: unknown
 		signal, method, headers: { requesttoken: csrf(), Accept: 'application/json', ...(form || body === undefined ? {} : { 'Content-Type': 'application/json' }), ...headers },
 		body: body === undefined ? undefined : form ? body : JSON.stringify(body),
 	})
-	const data = await r.json().catch(() => ({}))
+	const data = await r.json().catch(() => { if (r.ok) throw new ApiError('offline', 0); return {} }) // an answer that breaks off is none
 	if (r.status === 412 && !second && await renew()) return call<T>(method, path, body, headers, signal, true)
 	// The sign-in ran out while the page stood open: then nothing works any more until it is loaded again.
 	if (!r.ok) throw new ApiError(data.error ?? (r.status === 412 || (r.status === 401 && boot().uid) ? 'signed_out' : 'failed'), r.status)
@@ -436,7 +436,8 @@ export class RoomConn {
 		for (let i = 0; this.entering && !this.state?.call && i < 100; i++) { this.soon(); await new Promise((ok) => setTimeout(ok, 100)) }
 		const r = await this.api(method, path, body)
 		this.poke() // the others need not wait until this window has caught up
-		await this.refresh()
+		// It is done, even if this window can not see it yet: calling it failed would make people do it twice.
+		await this.refresh().catch(() => this.soon())
 		return r
 	}
 

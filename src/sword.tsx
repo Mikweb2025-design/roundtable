@@ -13,7 +13,7 @@ interface Held { to: string, n: number, at: number }
 export function useSword(call: Call, all: Session[], group: number) {
 	const [held, set] = useState<Held | null>(null), now = useRef<Held | null>(null), last = useRef(0), people = useRef(all)
 	people.current = all
-	const me = call.conn.sid, put = (x: Held | null) => { now.current = x; set(x) }
+	const me = () => call.conn.sid, put = (x: Held | null) => { now.current = x; set(x) }
 	const tell = () => { const x = now.current; if (x) call.transport?.send({ k: 'sw', to: x.to, n: x.n, at: x.at }) }
 	/** Higher numbers win, and they grow with the clock, so an old message never brings the sword back. */
 	const give = (to: string) => {
@@ -25,23 +25,23 @@ export function useSword(call: Call, all: Session[], group: number) {
 			if (typeof d.to !== 'string' || !Number.isFinite(d.n) || !Number.isFinite(d.at) || d.n <= last.current || d.n > call.conn.now() * 10 + 600) return
 			const x = now.current, gone = x && !people.current.some((p) => p.sid === x.to)
 			if (x && x.to !== from && !gone && !call.leads(from)) return
-			if (d.to && d.to !== me && !people.current.some((p) => p.sid === d.to)) return // not on the list yet; the holder says it again
+			if (d.to && d.to !== me() && !people.current.some((p) => p.sid === d.to)) return // not on the list yet; the holder says it again
 			last.current = d.n
 			put(d.to ? { to: d.to, n: d.n, at: Math.min(d.at, call.conn.now()) } : null)
-			if (d.to === me && x?.to !== me) toast(t('The sword is with you. You have the word.'))
+			if (d.to === me() && x?.to !== me()) toast(t('The sword is with you. You have the word.'))
 		})
 		const i = setInterval(() => {
 			const x = now.current
 			if (!x) return
-			if (x.to === me) tell()
+			if (x.to === me()) tell()
 			// Whoever leaves can not pass it on any more: the first of the others does it for them.
-			else if (!people.current.some((p) => p.sid === x.to) && [...people.current].sort((a, b) => (a.sid < b.sid ? -1 : 1))[0]?.sid === me) give(nextUp(people.current, x.to, call.flow.talk)?.sid ?? '')
+			else if (!people.current.some((p) => p.sid === x.to) && [...people.current].sort((a, b) => (a.sid < b.sid ? -1 : 1))[0]?.sid === me()) give(nextUp(people.current, x.to, call.flow.talk)?.sid ?? '')
 		}, 2500)
 		return () => { off(); clearInterval(i) }
 	}, [call])
 	useEffect(() => { put(null) }, [group])
-	const may = !!held && (held.to === me || call.leads(me)), next = held ? nextUp(all, held.to, call.flow.talk) : undefined
-	return { held, may, next, give, start: () => give(me) }
+	const may = !!held && (held.to === me() || call.leads(me())), next = held ? nextUp(all, held.to, call.flow.talk) : undefined
+	return { held, may, next, give, start: () => give(me()) }
 }
 
 /** Lies flat on the table, so it is drawn from above and pressed together the way the table is. */

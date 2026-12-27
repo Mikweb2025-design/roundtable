@@ -297,7 +297,10 @@ class FinderService {
 		foreach ($inside + $sort as $i => $_) {
 			$hits[$i] ??= [];
 		}
-		$told = array_filter(array_keys($heard), fn ($w) => self::kind((string)$w) >= 0 || preg_match(self::PAPER, (string)$w)) !== [] || array_filter($said, fn ($w) => preg_match(self::PAPER, $w)) !== [];
+		$told = array_filter($said, fn ($w) => preg_match(self::PAPER, $w)) !== [];
+		$sorts = array_diff(array_unique(array_map(fn ($w) => self::kind((string)$w), array_keys($heard))), [-1]);
+		// A budget, a schedule, a programme or prices are talked about without a paper in mind: that takes one more word.
+		$firm = array_diff($sorts, [3, 4, 8, 9]) !== [];
 		$days = self::days($said, $now, $zone);
 		$when = $days['month'] || $days['year'] || $days['from'];
 		$out = [];
@@ -314,7 +317,7 @@ class FinderService {
 			$more = array_diff_key($inside[$i] ?? [], array_flip(array_map('strval', $heardOf)));
 			$deep = count($more);
 			// Words inside a paper only count when a paper was spoken of.
-			$found = !$apart && ($dated || !$when) && ((isset($sort[$i]) && $deep >= 1) || ($told && $deep >= ($n >= 1 ? 1 : 2)));
+			$found = !$apart && ($dated || !$when) && ((isset($sort[$i]) && $deep >= ($firm || $told ? 1 : 2)) || ($told && $deep >= ($n >= 1 ? 1 : 2)) || ($sorts && $n >= 1 && $deep >= 1 && $paper));
 			if (!$name && !$asked && !$found) {
 				continue;
 			}
@@ -391,7 +394,8 @@ class FinderService {
 		// What was written down in a meeting holds the very words that are said again: it would always win. By name it is still found.
 		$ids = array_column($files, 'id');
 		$ours = array_flip([...array_column($this->db->all('rtv_calls', ['transcript_file' => $ids]), 'transcript_file'), ...array_column($this->db->all('rtv_calls', ['minutes_file' => $ids]), 'minutes_file')]);
-		$files = array_values(array_filter($files, fn ($f) => !isset($ours[$f['id']])));
+		// Those of rooms that are gone have no call any more, but they still carry their name.
+		$files = array_values(array_filter($files, fn ($f) => !isset($ours[$f['id']]) && !preg_match('/^\d{4}-\d\d-\d\d \d\d\.\d\d .+\.md$/u', $f['name'])));
 		$known = array_column($this->db->all('rtv_papers', ['uid' => $uid]), null, 'file_id');
 		foreach (array_chunk(array_values(array_diff(array_keys($known), array_column($files, 'id'))), 500) as $ids) {
 			$this->db->delete('rtv_papers', ['uid' => $uid, 'file_id' => $ids]);

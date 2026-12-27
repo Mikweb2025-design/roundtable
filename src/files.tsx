@@ -7,7 +7,7 @@ import { drawn, ending, kindOf as kindOfFile, readable } from './papers/kind'
 import { bytes as size } from './parcels'
 import { call as api, type RoomConn } from './room'
 import type { Message } from './types'
-import { Icon, Later, Modal, attempt, stale, toast } from './ui'
+import { Icon, Later, Modal, attempt, explain, stale, toast } from './ui'
 import { Viewer, save, viewable } from './viewer'
 
 export function systemText(m: Message): string {
@@ -65,8 +65,8 @@ export function FileCard({ m, conn, small }: { m: Message, conn: RoomConn, small
 /** The own files, the last ones first. Several can go at once. */
 export function FilePicker({ onPick, onClose }: { onPick: (ids: number[]) => void, onClose: () => void }) {
 	const [path, setPath] = useState(''), [q, setQ] = useState('')
-	const [items, setItems] = useState<any[] | null>(null), [some, setSome] = useState<Map<number, string>>(new Map())
-	useEffect(() => { let on = true; setItems(null); setQ(''); api('GET', '/files?path=' + encodeURIComponent(path)).then((r) => on && setItems(r.items)).catch(() => on && setItems([])); return () => { on = false } }, [path])
+	const [items, setItems] = useState<any[] | null>(null), [bad, setBad] = useState(''), [some, setSome] = useState<Map<number, string>>(new Map())
+	useEffect(() => { let on = true; setItems(null); setBad(''); setQ(''); api('GET', '/files?path=' + encodeURIComponent(path)).then((r) => on && setItems(r.items)).catch((e) => { if (on) setBad(explain(e)) }); return () => { on = false } }, [path])
 	const turn = (f: any) => setSome((m) => { const x = new Map(m); x.has(f.id) ? x.delete(f.id) : x.size < 30 && x.set(f.id, f.name); return x })
 	const list = (items ?? []).filter((f) => f.name.toLowerCase().includes(q.trim().toLowerCase())), pic = (f: any) => /^(image|video)\//.test(f.mime ?? '') && f.mime !== 'image/svg+xml'
 	return <Modal title={t('Share from Nextcloud')} onClose={onClose}>
@@ -74,7 +74,7 @@ export function FilePicker({ onPick, onClose }: { onPick: (ids: number[]) => voi
 			<div class="rtv-seg" role="tablist"><button role="tab" aria-selected={!path} onClick={() => setPath('')}>{t('Recent')}</button><button role="tab" aria-selected={!!path} onClick={() => setPath('/')}>{t('All files')}</button></div>
 			<p class="path">{path.length > 1 && <><button class="rtv-ib" aria-label={t('Back')} onClick={() => setPath(path.replace(/\/[^/]+\/?$/, '') || '/')}><Icon name="back" /></button>{path}</>}</p>
 			<input type="search" value={q} placeholder={t('Find a file')} aria-label={t('Find a file')} onInput={(e) => setQ(e.currentTarget.value)} />
-			{!items ? <div class="rtv-wait" /> : list.length === 0 ? <p class="none">{q ? t('Nothing found.') : path ? t('This folder is empty.') : t('No files yet.')}</p> :
+			{bad ? <p class="none" role="alert">{bad}</p> : !items ? <div class="rtv-wait" /> : list.length === 0 ? <p class="none">{q ? t('Nothing found.') : path ? t('This folder is empty.') : t('No files yet.')}</p> :
 				<ul>{list.map((f) => <li key={f.id}><button disabled={!f.ok} aria-pressed={f.dir ? undefined : some.has(f.id)} onClick={() => (f.dir ? setPath((path === '/' ? '' : path) + '/' + f.name) : turn(f))}>{pic(f) ? <Peek id={f.id} film={f.mime.startsWith('video/')} /> : <Icon name={f.dir ? 'folder' : 'doc'} />}<span>{f.name}</span><small>{f.dir ? '' : f.ok ? size(f.size) : t('may not be shared')}</small>{!f.dir && f.ok && <i class="tick">{some.has(f.id) && <Icon name="check" />}</i>}</button></li>)}</ul>}
 			<footer><button class="rtv-btn go" disabled={!some.size} onClick={() => onPick([...some.keys()])}>{some.size ? n('Share %n file', 'Share %n files', some.size) : t('Share')}</button></footer>
 		</div>

@@ -169,6 +169,9 @@ class ChatService {
 
 	/** The newest message is gone. Its note had taken the place of the one before: that one comes back to whoever has not read it yet. */
 	public function revive(array $room, array $gone): void {
+		if (!empty((json_decode($gone['meta'], true) ?: [])['quiet'])) {
+			return; // nobody was told about it
+		}
 		foreach ($this->db->all('rtv_messages', ['room_id' => $room['id'], 'deleted' => 0], 'id', true, 40) as $m) {
 			$meta = json_decode($m['meta'], true) ?: [];
 			if ($m['kind'] === 'system' || !empty($meta['quiet']) || ($m['expires_at'] > 0 && $m['expires_at'] < time())) {
@@ -177,14 +180,15 @@ class ChatService {
 			if ($m['id'] < $gone['id']) {
 				$this->notifier->withdraw($room, 'chat');
 				$guest = str_starts_with($m['actor'], 'guest:');
-				$this->tell($room, new Actor($m['actor'], $guest ? (string)$m['actor_name'] : $this->rooms->name($m['actor']), $guest ? null : $m['actor'], 'member'), $m['id'], self::brief($m['kind'], $m['body'], $meta), $m['reply_to'], $m['thread_id'], isset($meta['ask']) && $m['wants'] === 1);
+				$this->tell($room, new Actor($m['actor'], $guest ? (string)$m['actor_name'] : $this->rooms->name($m['actor']), $guest ? null : $m['actor'], 'member'), $m['id'], self::brief($m['kind'], $m['body'], $meta), $m['reply_to'], $m['thread_id'], isset($meta['ask']) && $m['wants'] === 1, $m['created_at']);
 			}
 			return;
 		}
 		$this->notifier->withdraw($room, 'chat');
 	}
 
-	private function tell(array $room, Actor $me, int $id, string $text, int $replyTo, int $thread, bool $ask = false): void {
+	/** @param int $before when it was written, if people have heard of it already: then the note comes back, but no phone rings for it */
+	private function tell(array $room, Actor $me, int $id, string $text, int $replyTo, int $thread, bool $ask = false, int $before = 0): void {
 		$members = $this->db->all('rtv_members', ['room_id' => $room['id']]);
 		$this->wave($room, array_column($members, 'uid'));
 		$looking = [];
@@ -219,7 +223,7 @@ class ChatService {
 			foreach ($uids as $uid) {
 				$this->notifier->withdraw($room, 'chat', '', $uid); // one line for each conversation, always the newest
 			}
-			$this->notifier->send($uids, $subject, $room, $p, 'chat');
+			$this->notifier->send($uids, $subject, $room, $p, 'chat', '', $before);
 		}
 	}
 
@@ -534,11 +538,13 @@ class ChatService {
 	public function expire(): void {
 		$rooms = [];
 		foreach ($this->db->expired(time()) as $m) {
+			if ($this->db->delete('rtv_messages', ['id' => $m['id'], 'expires_at' => ['<', time() + 1]]) === 0) {
+				continue; // somebody has just answered it: it stays with the answer
+			}
 			$this->db->delete('rtv_reacts', ['message_id' => $m['id']]);
 			$this->db->delete('rtv_coins', ['message_id' => $m['id']]);
 			$this->db->delete('rtv_stars', ['message_id' => $m['id']]);
 			$this->db->delete('rtv_later', ['message_id' => $m['id']]);
-			$this->db->delete('rtv_messages', ['id' => $m['id']]);
 			$rooms[$m['room_id']] = true;
 		}
 		foreach (array_keys($rooms) as $id) {

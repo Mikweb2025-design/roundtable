@@ -219,7 +219,8 @@ class MeetingController extends Base {
 	}
 
 	private function lastCall(array $room): ?array {
-		return $this->db->one('rtv_calls', ['room_id' => $room['id']], 'id', true);
+		// The one that is running, or the last one in which something was held.
+		return $this->meetings->call($room) ?? \OCP\Server::get(\OCA\RoundTable\Service\HeraldService::class)->call($room);
 	}
 
 	#[NoAdminRequired]

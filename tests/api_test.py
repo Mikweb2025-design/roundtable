@@ -33,7 +33,7 @@ A = [p['id'] for p in st['points']]
 a0, m0 = ics('anna', T), ics('marco', T)
 ok('event with organiser', 'ORGANIZER' in a0 and 'LOCATION' in a0, a0[:300]); ok('invitee has the event', bool(m0), 'missing')
 for u in ('anna', 'marco'): api('POST', f'/r/{T}/points/{A[0]}/stance', {'stance': 'ok'}, u)
-_, st = api('GET', f'/r/{T}/state', None, 'anna'); ok('not settled by two of three', st['points'][0]['state'] == 'open')
+s, st = api('GET', f'/r/{T}/state', None, 'anna'); 'points' in st or print('STATE', s, str(st)[:600]); ok('not settled by two of three', st['points'][0]['state'] == 'open')
 api('POST', f'/r/{T}/points/{A[0]}/stance', {'stance': 'ok', 'remark': 'Fine with 12k'}, 'sofia')
 _, st = api('GET', f'/r/{T}/state', None, 'anna')
 ok('settled by all', st['points'][0]['state'] == 'settled'); ok('shrunk to 25 min', st['room']['endsAt'] - start == 1500 and st['room']['savedMin'] == 20, st['room'])

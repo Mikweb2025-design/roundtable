@@ -376,12 +376,18 @@ class RoomService {
 	 * @param string[] $gone @param string[] $back
 	 */
 	public function parted(int $roomId, array $gone, array $back = []): array {
-		$was = json_decode((string)($this->db->one('rtv_rooms', ['id' => $roomId])['parted'] ?? ''), true) ?: [];
-		$now = array_slice(array_values(array_unique(array_diff([...$was, ...$gone], $back))), -500);
-		if ($now !== $was) {
-			$this->db->update('rtv_rooms', ['parted' => json_encode($now, JSON_THROW_ON_ERROR)], ['id' => $roomId]);
+		if (!$gone && !$back) {
+			return json_decode((string)($this->db->one('rtv_rooms', ['id' => $roomId])['parted'] ?? ''), true) ?: [];
 		}
-		return $now;
+		return $this->db->transaction(function () use ($roomId, $gone, $back): array {
+			$this->db->update('rtv_rooms', ['id' => $roomId], ['id' => $roomId]); // two who leave at once take turns
+			$was = json_decode((string)($this->db->one('rtv_rooms', ['id' => $roomId])['parted'] ?? ''), true) ?: [];
+			$now = array_slice(array_values(array_unique(array_diff([...$was, ...$gone], $back))), -500);
+			if ($now !== $was) {
+				$this->db->update('rtv_rooms', ['parted' => json_encode($now, JSON_THROW_ON_ERROR)], ['id' => $roomId]);
+			}
+			return $now;
+		});
 	}
 
 	/** Takes somebody in. What was written before they came is not news to them. */

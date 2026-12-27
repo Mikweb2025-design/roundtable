@@ -14,7 +14,7 @@ export function Emoji({ pick, close }: { pick: (e: string) => void, close: () =>
 	const [up, setUp] = useState(true)
 	useLayoutEffect(() => { const b = box.current!; if (b.closest('.log')) setUp(roomFor(b)) }, [])
 	useEffect(() => {
-		const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); close() } }, down = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) close() }
+		const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close() } }, down = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) close() }
 		document.addEventListener('keydown', key, true); document.addEventListener('pointerdown', down, true)
 		box.current?.querySelector('button')?.focus({ preventScroll: true })
 		return () => { document.removeEventListener('keydown', key, true); document.removeEventListener('pointerdown', down, true) }

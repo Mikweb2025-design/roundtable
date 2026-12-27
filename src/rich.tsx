@@ -2,12 +2,16 @@ import type { ComponentChildren } from 'preact'
 
 const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 /** *bold*, _slanted_, ~struck~, `code`, links and names. Everything else stays plain text, nothing can run. */
-function inline(text: string, names: string[], key = ''): ComponentChildren[] {
+const made = new WeakMap<string[], RegExp>()
+const finds = (names: string[]) => { let re = made.get(names); if (!re) made.set(names, re = build(names)); return re }
+function build(names: string[]) {
 	const people = ['all', 'alle', 'tutti', 'everyone', ...names.filter(Boolean).sort((a, b) => b.length - a.length).map(esc)].join('|')
-	const re = new RegExp('(`[^`\\n]+`)|(https?:\\/\\/[^\\s<>"]*[^\\s<>".,;:!?)*_~])|((?<![\\p{L}\\d])@(?:' + people + ')(?![\\p{L}\\d]))|(?<![\\p{L}\\d*])\\*(?!\\s)([^*\\n]+?)(?<!\\s)\\*(?![\\p{L}\\d*])|(?<![\\p{L}\\d_])_(?!\\s)([^_\\n]+?)(?<!\\s)_(?![\\p{L}\\d_])|(?<![\\p{L}\\d~])~(?!\\s)([^~\\n]+?)(?<!\\s)~(?![\\p{L}\\d~])', 'giu')
+	return new RegExp('(`[^`\\n]+`)|(https?:\\/\\/[^\\s<>"]*[^\\s<>".,;:!?)*_~])|((?<![\\p{L}\\d])@(?:' + people + ')(?![\\p{L}\\d]))|(?<![\\p{L}\\d*])\\*(?!\\s)([^*\\n]+?)(?<!\\s)\\*(?![\\p{L}\\d*])|(?<![\\p{L}\\d_])_(?!\\s)([^_\\n]+?)(?<!\\s)_(?![\\p{L}\\d_])|(?<![\\p{L}\\d~])~(?!\\s)([^~\\n]+?)(?<!\\s)~(?![\\p{L}\\d~])', 'giu')
+}
+function inline(text: string, names: string[], key = ''): ComponentChildren[] {
 	const out: ComponentChildren[] = []
 	let at = 0
-	for (const m of text.matchAll(re)) {
+	for (const m of text.matchAll(finds(names))) {
 		if (m.index > at) out.push(text.slice(at, m.index))
 		const k = key + m.index
 		out.push(m[1] ? <code key={k}>{m[1].slice(1, -1)}</code> : m[2] ? <a key={k} href={m[2]} target="_blank" rel="noopener noreferrer">{m[2].replace(/^https?:\/\/(www\.)?/, '').slice(0, 80)}</a> : m[3] ? <mark key={k}>{m[3]}</mark>
