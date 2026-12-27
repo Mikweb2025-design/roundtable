@@ -20,19 +20,24 @@ export function albums(all: Message[]) {
 
 /** The small picture. It is fetched when it comes into view, and only once. */
 function useThumb(m: Message, conn: RoomConn) {
-	const own = conn.freight.get(m.id)?.src || conn.local.get(m.id) || '', [src, set] = useState(own), [bad, setBad] = useState(false), box = useRef<any>(null)
+	const own = conn.freight.get(m.id)?.src || conn.local.get(m.id) || '', [src, set] = useState(own), [bad, setBad] = useState(false), [turn, again] = useState(0), box = useRef<any>(null)
 	useEffect(() => {
 		if (own) { set(own); return }
 		if (m.id < 0) return
-		let on = true
+		let on = true, stop = () => {}
 		const o = new IntersectionObserver((e) => {
 			if (!e.some((x) => x.isIntersecting)) return
 			o.disconnect()
-			inLine(() => box.current, () => conn.fetch(`/files/${m.id}/preview`).then((r) => r.blob())).then((b) => { const known = conn.local.get(m.id), u = known ?? URL.createObjectURL(b); conn.local.set(m.id, u); if (on) set(u) }).catch(() => { if (on) setBad(true) })
+			inLine(() => box.current, () => conn.fetch(`/files/${m.id}/preview`).then((r) => r.blob())).then((b) => { const known = conn.local.get(m.id), u = known ?? URL.createObjectURL(b); conn.local.set(m.id, u); if (on) set(u) }).catch((e) => {
+				if (!on) return
+				setBad(true)
+				// Only the line was gone: once more when it is back, or when somebody looks again.
+				if (!(e?.status >= 400 && e.status < 500 && e.status !== 412)) { const f = () => { if (!document.hidden && navigator.onLine) { stop(); if (on) { setBad(false); again((x) => x + 1) } } }; stop = () => { removeEventListener('online', f); document.removeEventListener('visibilitychange', f) }; addEventListener('online', f); document.addEventListener('visibilitychange', f) }
+			})
 		}, { root: box.current?.closest('.log, .scroll, .strip') ?? null, rootMargin: '600px' }) // a margin counts only around the thing that scrolls
 		if (box.current) o.observe(box.current)
-		return () => { on = false; o.disconnect() }
-	}, [m.id, own])
+		return () => { on = false; stop(); o.disconnect() }
+	}, [m.id, own, turn])
 	return { src, bad, box }
 }
 

@@ -160,10 +160,31 @@ class SpeechService {
 	}
 
 	/** @return array{0:string,1:string} the text and its language */
-	private function listen(string $sound, string $ext, string $uid, string $lang, string $before): array {
+	private function listen(string $sound, string $ext, string $uid, string $lang, string $before, bool $draft = false): array {
 		$own = $this->ai->forSpeech();
 		if ($own !== null) {
-			$text = $this->unprompted($this->sane($this->ai->hear($own, $sound, $ext, $lang, $this->hint)));
+			// A service that hangs must not hold on to all of Nextcloud: drafts leave it alone for a moment.
+			$rest = $this->caches->createDistributed('roundtable-deaf');
+			if ($draft && $rest->get($own['id'])) {
+				throw new Refused('no_speech', 409);
+			}
+			$t0 = microtime(true);
+			for ($try = 0; ; $try++) {
+				try {
+					$heard = $this->ai->hear($own, $sound, $ext, $lang, $this->hint, $draft ? 8 : 25);
+					break;
+				} catch (\RuntimeException $e) {
+					$slow = microtime(true) - $t0 > 4;
+					if ($slow) {
+						$rest->set($own['id'], 1, 30);
+					}
+					if ($draft || $slow || $try > 0) {
+						throw $e;
+					}
+					usleep(800000); // busy for a moment: a finished sentence gets a second chance
+				}
+			}
+			$text = $this->unprompted($this->sane($heard));
 			return [$text, $lang ?: (Tongue::guess($text) ?: $before)];
 		}
 		$p = $this->quick() ?? throw new Refused('no_speech', 409);
@@ -259,7 +280,7 @@ class SpeechService {
 		$before = $this->before($call['id'], $actor, $home);
 		try {
 			// A word or two are not enough to recognise a language.
-			[$text, $is] = $this->listen((string)file_get_contents($up['tmp_name']), $ext, $actor->isMember() ? $actor->uid : $room['owner'], $lang ?: ($seconds < 3 ? $before : ''), $before);
+			[$text, $is] = $this->listen((string)file_get_contents($up['tmp_name']), $ext, $actor->isMember() ? $actor->uid : $room['owner'], $lang ?: ($seconds < 3 ? $before : ''), $before, true);
 		} catch (\Throwable $e) {
 			$this->logger->info('Round Table could not write captions', ['app' => 'roundtable', 'exception' => $e]);
 			throw new Refused('no_speech', 409);
@@ -460,8 +481,14 @@ class SpeechService {
 		// Speech recognition reads files through an account; visitors speak through the owner of the room.
 		$uid = $actor->isMember() ? $actor->uid : $room['owner'];
 		$point = $this->db->one('rtv_points', ['room_id' => $room['id'], 'state' => 'active']);
+		// Sent once more because the answer got lost: it is written down already.
+		$from = max($call['started_at'], min(time(), $at));
+		$had = $this->db->one('rtv_lines', ['call_id' => $call['id'], 'actor' => $actor->id, 'at' => $from, 'seconds' => max(0, min(120, $seconds))]);
+		if ($had !== null) {
+			return ['id' => $had['id'], 'body' => (string)$had['body'], 'lang' => (string)$had['lang']];
+		}
 		$line = $this->db->insert('rtv_lines', ['room_id' => $room['id'], 'call_id' => $call['id'], 'point_id' => $point['id'] ?? 0, 'actor' => $actor->id,
-			'actor_name' => $actor->name, 'at' => max($call['started_at'], min(time(), $at)), 'seconds' => max(0, min(120, $seconds)), 'body' => '', 'state' => 'wait', 'uid' => $uid, 'file_id' => 0, 'lang' => $lang ?: $before]);
+			'actor_name' => $actor->name, 'at' => $from, 'seconds' => max(0, min(120, $seconds)), 'body' => '', 'state' => 'wait', 'uid' => $uid, 'file_id' => 0, 'lang' => $lang ?: $before]);
 		$text = null;
 		if ($quick) {
 			ignore_user_abort(true);

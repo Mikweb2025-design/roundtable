@@ -6,8 +6,8 @@ export const PASS = process.env.ROUNDTABLE_PASS ?? readFileSync(homedir() + '/.r
 export const CAST = process.env.ROUNDTABLE_CAST
 export const problems = []
 /** One browser per person, because the fake camera is a browser-wide switch. */
-export async function person(id, { w = 1440, h = 900, guest = false, dark = false, lang = 'en-GB', video, sharp = 1 } = {}) {
-	const browser = await chromium.launch({ channel: 'chrome', args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', ...(CAST ? [`--use-file-for-fake-video-capture=${CAST}/${id}.mjpeg`, `--use-file-for-fake-audio-capture=${CAST}/${id}.wav`] : []),
+export async function person(id, { w = 1440, h = 900, guest = false, dark = false, lang = 'en-GB', video, sharp = 1, sound } = {}) {
+	const browser = await chromium.launch({ channel: 'chrome', args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', ...(CAST ? [`--use-file-for-fake-video-capture=${CAST}/${id}.mjpeg`, `--use-file-for-fake-audio-capture=${CAST}/${id}.wav`] : []), ...(sound ? [`--use-file-for-fake-audio-capture=${sound}`] : []),
 		'--autoplay-policy=no-user-gesture-required', '--auto-select-desktop-capture-source=Entire screen', '--disable-features=WebRtcHideLocalIpsWithMdns', '--window-position=0,0'] })
 	const jar = `${process.env.TMPDIR ?? tmpdir()}/roundtable-e2e-${id}.json`, known = !guest && existsSync(jar) // one login per person, reused by later runs
 	const ctx = await browser.newContext({ ...(known ? { storageState: jar } : {}), viewport: { width: w, height: h }, deviceScaleFactor: sharp, permissions: ['camera', 'microphone', 'screen-wake-lock', 'clipboard-read', 'clipboard-write'], colorScheme: dark ? 'dark' : 'light', locale: lang, timezoneId: 'Europe/Berlin', ...(video ? { recordVideo: { dir: video, size: { width: w, height: h } } } : {}) })

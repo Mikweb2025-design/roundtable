@@ -22,6 +22,7 @@ use OCP\IURLGenerator;
 class Widget implements IAPIWidgetV2, IIconWidget, IButtonWidget {
 	public function __construct(
 		private Db $db,
+		private \OCA\RoundTable\Service\RoomService $rooms,
 		private IL10N $l,
 		private IURLGenerator $urls,
 		private IDateTimeFormatter $dates,
@@ -74,7 +75,7 @@ class Widget implements IAPIWidgetV2, IIconWidget, IButtonWidget {
 			$sub = in_array($r['id'], $live, true) ? $this->l->t('Live now') : ($rank($r) < PHP_INT_MAX
 				? $this->dates->formatDateTime($r['starts_at'], 'medium', 'short') . ' · ' . $this->l->n('%n minute', '%n minutes', intdiv($r['ends_at'] - $r['starts_at'], 60))
 				: $this->l->n('%n new message', '%n new messages', $unread[$r['id']]));
-			$items[] = new WidgetItem($r['name'], $sub, $this->urls->linkToRouteAbsolute('roundtable.page.room', ['token' => $r['token']]), $this->getIconUrl(), (string)$r['id']);
+			$items[] = new WidgetItem($this->rooms->nameFor($r, $userId), $sub, $this->urls->linkToRouteAbsolute($r['kind'] === 'direct' ? 'roundtable.page.chatRoom' : 'roundtable.page.room', ['token' => $r['token']]), $this->getIconUrl(), (string)$r['id']);
 		}
 		return new WidgetItems($items, $items ? '' : $this->l->t('Nothing planned. Enjoy the quiet.'));
 	}

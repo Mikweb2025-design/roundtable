@@ -11,6 +11,7 @@ use OCA\RoundTable\AppInfo\Application;
 use OCA\RoundTable\Exception\Refused;
 use OCA\RoundTable\Service\Access;
 use OCA\RoundTable\Service\Ai;
+use OCA\RoundTable\Service\BannerService;
 use OCA\RoundTable\Service\ChatService;
 use OCA\RoundTable\Service\Db;
 use OCA\RoundTable\Service\PushService;
@@ -36,6 +37,7 @@ class ChatController extends Base {
 		private Ai $ai,
 		private IReferenceManager $references,
 		private IConfig $config,
+		private BannerService $banners,
 		private ?string $userId,
 	) {
 		parent::__construct(Application::APP_ID, $request);
@@ -46,7 +48,7 @@ class ChatController extends Base {
 		return $this->answer(function () use ($have): array {
 			$l = $this->chat->list($this->userId);
 			// Asked every few seconds, and nearly always nothing has changed.
-			$mark = substr(md5(json_encode([$l['chats'], $l['asks']], JSON_THROW_ON_ERROR)), 0, 12);
+			$mark = substr(md5(json_encode([$l['chats'], $l['asks'], $l['me']], JSON_THROW_ON_ERROR)), 0, 12);
 			return $have === $mark ? ['now' => $l['now'], 'mark' => $mark, 'unread' => $l['unread']] : $l + ['mark' => $mark];
 		});
 	}
@@ -310,8 +312,8 @@ class ChatController extends Base {
 
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 100, period: 3600)]
-	public function later(string $token, string $body = '', int $at = 0, int $thread = 0): JSONResponse {
-		return $this->answer(function () use ($token, $body, $at, $thread): void {
+	public function later(string $token, string $body = '', int $at = 0, int $thread = 0, int $replyTo = 0): JSONResponse {
+		return $this->answer(function () use ($token, $body, $at, $thread, $replyTo): void {
 			[$room, $me] = $this->access->member($token);
 			if (mb_strlen($body) > 8000) {
 				throw new Refused('long_message', 413);
@@ -323,7 +325,10 @@ class ChatController extends Base {
 			if ($thread > 0) {
 				$this->access->owned('rtv_messages', $thread, $room);
 			}
-			$this->db->insert('rtv_later', ['room_id' => $room['id'], 'thread_id' => $thread, 'uid' => $me->uid, 'body' => $body, 'at' => $at]);
+			if ($replyTo > 0) {
+				$this->access->owned('rtv_messages', $replyTo, $room);
+			}
+			$this->db->insert('rtv_later', ['room_id' => $room['id'], 'thread_id' => $thread, 'uid' => $me->uid, 'body' => $body, 'at' => $at, 'reply_to' => $replyTo]);
 		});
 	}
 
@@ -439,6 +444,32 @@ class ChatController extends Base {
 			$l = array_map(fn ($x) => trim((string)preg_replace('/^\s*(?:[-•*]|\d+[.)])\s*/u', '', $x), " \t\"“”„"), explode("\n", $out));
 			return ['answers' => array_slice(array_values(array_filter($l, fn ($x) => $x !== '' && mb_strlen($x) < 300)), 0, 3)];
 		});
+	}
+
+	#[NoAdminRequired]
+	public function banner(): JSONResponse {
+		return $this->answer(fn (): array => $this->banners->mine((string)$this->userId));
+	}
+
+	/** Asked before it rings. */
+	#[NoAdminRequired]
+	public function quiet(): JSONResponse {
+		return $this->answer(fn (): array => ['quiet' => $this->banners->quiet((string)$this->userId)]);
+	}
+
+	#[NoAdminRequired]
+	#[UserRateLimit(limit: 60, period: 300)]
+	public function fly(string $state = '', string $icon = '', string $text = '', int $till = 0, int $hue = 0): JSONResponse {
+		return $this->answer(function () use ($state, $icon, $text, $till, $hue): array {
+			$this->banners->fly((string)$this->userId, $state, $icon, $text, $till, $hue);
+			return $this->banners->mine((string)$this->userId);
+		});
+	}
+
+	#[NoAdminRequired]
+	#[UserRateLimit(limit: 60, period: 300)]
+	public function keepBanner(array $add = [], array $drop = []): JSONResponse {
+		return $this->answer(fn (): array => $this->banners->keep((string)$this->userId, $add, $drop));
 	}
 
 	/** Sentences somebody writes again and again. They belong to the person, not to a room. */

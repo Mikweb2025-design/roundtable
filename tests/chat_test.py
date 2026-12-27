@@ -25,7 +25,7 @@ for what, call_ in (('star', ('PUT', f'/r/{E}/messages/{M}/star', {'on': True}))
 
 note = lambda u: sql(f"select count(*) from oc_notifications where app='roundtable' and object_type='chat' and \"user\"='{u}'")
 sql("delete from oc_notifications where app='roundtable'"); say(T, 'anna', 'Secret word'); ok('told once', note('jonas') == '1', note('jonas'))
-api('DELETE', f'/r/{T}/messages/{last(T, "anna")["id"]}', None, 'anna'); ok('deleted words leave the notifications', note('jonas') == '0', note('jonas'))
+api('DELETE', f'/r/{T}/messages/{last(T, "anna")["id"]}', None, 'anna'); left = sql("select subject_parameters from oc_notifications where app='roundtable' and object_type='chat' and \"user\"='jonas'"); ok('deleted words leave the notifications', 'Secret word' not in left, left); ok('what is still unread keeps its note', 'Bring the lanterns' in left, left)
 
 say(T, 'anna', 'Gone at midnight zebra'); Z = last(T, 'anna')['id']; sql(f'update oc_rtv_messages set expires_at={int(time.time()) - 5} where id={Z}')
 ok('expired: not in the preview', 'zebra' not in str(chats('jonas')[T]['last'])); ok('not in the search', 'zebra' not in str(api('GET', '/chats/search?q=zebra', None, 'jonas')[1]))

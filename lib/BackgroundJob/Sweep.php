@@ -7,7 +7,6 @@ declare(strict_types=1);
 
 namespace OCA\RoundTable\BackgroundJob;
 
-use OCA\RoundTable\Service\ProtocolService;
 use OCA\RoundTable\Service\CalendarService;
 use OCA\RoundTable\Service\Db;
 use OCA\RoundTable\Service\MeetingService;
@@ -25,11 +24,11 @@ class Sweep extends TimedJob {
 		private Db $db,
 		private MeetingService $meetings,
 		private SpeechService $speech,
-		private ProtocolService $protocol,
 		private RoomService $rooms,
 		private LoggerInterface $logger,
 		private \OCA\RoundTable\Service\ChatService $chat,
 		private \OCA\RoundTable\Service\RecordingService $tapes,
+		private \OCA\RoundTable\Service\BannerService $banners,
 	) {
 		parent::__construct($time);
 		$this->setInterval(300);
@@ -64,11 +63,15 @@ class Sweep extends TimedJob {
 		$this->calls(['minutes_file' => MinutesService::FAILED] + $day, fn ($room, $c) => $this->meetings->notesAgain($room, $c));
 		$this->safely(fn () => $this->chat->due());
 		$this->safely(fn () => $this->chat->expire());
-		$this->safely(fn () => $this->protocol->sweep());
 		$this->safely(fn () => $this->speech->tidy());
 		$this->safely(fn () => $this->tapes->sweep());
-		// An account was deleted or switched off: perhaps only its answer was missing.
+		$this->safely(fn () => $this->banners->sweep());
+		// An account was deleted or switched off: perhaps only its answer was missing. Each room has its turn about once an hour.
+		$turn = random_int(0, 11);
 		foreach ($this->db->all('rtv_rooms', ['kind' => 'meeting', 'state' => 'open', 'starts_at' => ['>', time()]]) as $room) {
+			if ($room['id'] % 12 !== $turn) {
+				continue;
+			}
 			$this->safely(fn () => $this->meetings->resettle($room, new \OCA\RoundTable\Service\Actor($room['owner'], $this->rooms->name($room['owner']), $room['owner'], 'owner')));
 		}
 		// Rooms made in the calendar's editor whose event was never saved. One that people used stays.

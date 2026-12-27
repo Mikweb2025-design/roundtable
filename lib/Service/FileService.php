@@ -81,7 +81,12 @@ class FileService {
 	}
 
 	public function find(string $uid, int $fileId): File {
-		foreach ($this->root->getUserFolder($uid)->getById($fileId) as $n) {
+		try {
+			$all = $this->root->getUserFolder($uid)->getById($fileId);
+		} catch (\Exception) { // their account is gone, and the file with it
+			$all = [];
+		}
+		foreach ($all as $n) {
 			if ($n instanceof File && $this->mayShare($n)) {
 				return $n;
 			}

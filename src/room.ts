@@ -103,7 +103,9 @@ export class RoomConn {
 	/** Pictures that were just sent from here need not be fetched again. */
 	local = new Map<number, string>()
 	/** The box to write in, as long as there is one: says something about a file. */
-	speak: ((m: Message, text: string) => void) | null = null
+	/** The open message fields, by thread: a page of a document is talked about where the document was sent. */
+	speaks = new Map<number, (m: Message, text: string) => void>()
+	get speak() { return this.speaks.size ? (m: Message, text: string) => (this.speaks.get(m.thread) ?? this.speaks.get(0) ?? [...this.speaks.values()][0])(m, text) : null }
 	/** Films that were sent from here and need not be fetched. */
 	own = new Set<number>()
 	private road: Promise<unknown> = Promise.resolve()
@@ -170,7 +172,7 @@ export class RoomConn {
 	get headers(): Record<string, string> { return this.sid ? { 'X-RoundTable-Sid': this.sid, 'X-RoundTable-Key': this.key } : {} }
 	api<T = any>(method: string, path: string, body?: unknown, signal?: AbortSignal) { return call<T>(method, `/r/${this.token}${path}`, body, this.headers, signal) }
 	/** For answers that are not JSON. */
-	async fetch(path: string, signal?: AbortSignal) { const r = await fetch(url(`/api/r/${this.token}${path}`), { signal, headers: { requesttoken: csrf(), ...this.headers } }); if (!r.ok) throw new ApiError('file_gone', r.status); return r }
+	async fetch(path: string, signal?: AbortSignal) { const ask = () => fetch(url(`/api/r/${this.token}${path}`), { signal, headers: { requesttoken: csrf(), ...this.headers } }); let r = await ask(); if (r.status === 412 && await renew()) r = await ask(); if (!r.ok) throw new ApiError('file_gone', r.status); return r }
 	hurry = 0
 	private gone = new Map<string, number>()
 	private minuted = 0
@@ -301,7 +303,7 @@ export class RoomConn {
 			this.line = sent.catch(() => {})
 			const m = await sent.catch(async (e) => {
 				// The line broke. The message may have got there all the same, only the answer did not: look before anybody writes it twice.
-				if (e instanceof ApiError && e.key !== 'offline') throw e
+				if (e instanceof ApiError && e.key !== 'offline' && e.status < 502) throw e // 502 to 504: somebody in between lost patience, not the server
 				for (const ms of [400, 1500, 4000]) {
 					await new Promise((ok) => setTimeout(ok, ms))
 					if ([...this.keys.values()].includes(id)) return null

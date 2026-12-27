@@ -27,6 +27,12 @@ const quiet = (all) => Promise.all(all.map((p) => p.page.evaluate(() => { window
 const done = async (all, ...rooms) => { for (const R of rooms) await api(all[0], 'DELETE', R).catch(() => {}); await Promise.all(all.map((p) => p.close())) }
 const name = L('Harbour concert', 'Hafenkonzert'), topics = [[L('Stage', 'Bühne'), 15], ['Budget', 20], [L('Date', 'Termin'), 10], [L('Music', 'Musik'), 10]].map(([title, minutes]) => ({ title, minutes }))
 const parts = {
+	async ears() {
+		const all = await people(4), [A, M] = all, P = A.page
+		await step('banner', async () => { const { token } = await api(A, 'POST', '/chats/direct', { uid: 'marco' }); await api(M, 'POST', `/r/${token}/messages`, { body: L('Are you there?', 'Bist du da?'), key: 'g' + Date.now() }); await A.app('/chat/' + token); await P.locator('.self').click(); const f = P.locator('.rtv-banner'); await f.locator('.say button').first().click(); await P.locator('.rtv-emoji').getByRole('button', { name: '🐉', exact: true }).click(); await f.locator('.say input').fill(L('Slaying the budget dragon', 'Zähme den Budget-Drachen')); await f.locator('.dyes button').nth(2).click(); await f.locator('.states button').nth(3).click(); await f.locator('.spans button').nth(2).click(); await wait(2500); await f.evaluate((e) => { for (let x = e; x; x = x.parentElement) x.scrollTop = 0 }); await wait(300); await shot(A, 'banner'); await P.keyboard.press('Escape') })
+		await table(all, { name }); await quiet(all)
+		await step('voices', async () => { await P.keyboard.press('l'); await P.locator('.rtv-near').waitFor(); await wait(2500); const b = await P.locator('.rtv-near [role=slider]').first().boundingBox(); await P.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await P.mouse.down(); await P.mouse.move(b.x + 60, b.y + 90, { steps: 12 }); await P.mouse.up(); await wait(1500); await shot(A, 'voices') })
+	},
 	async room() {
 		const all = await people(3), [A, M, X] = all, P = A.page
 		const make = (n, more) => api(A, 'POST', '/rooms', { name: n, kind: 'space', members: ['marco', 'sofia'], ...more })

@@ -9,7 +9,7 @@ import { asset, boot, t, url, when } from './nc'
 import { ApiError, RoomConn, brought, call as api, keep } from './room'
 import { portrait } from './token'
 import { badge, lastOpen, launch, listen, pushed, ready } from './pwa'
-import type { HomeRoom, Person, Talk } from './types'
+import type { HomeRoom, Person, Presence, Talk } from './types'
 import { Icon, Later, Toasts, attempt, explain, focus, stale, toast, deeper, way } from './ui'
 
 const start = boot()
@@ -68,17 +68,17 @@ function Gate({ token, onIn }: { token: string, onIn: (name: string, pw: string,
 
 /** The conversations and how many of them wait to be read. */
 function useChats(shown: boolean) {
-	const [list, set] = useState<Talk[] | null>(start.chats?.chats ?? null), [asks, setAsks] = useState(start.chats?.asks ?? 0), mark = useRef(''), at = useRef(start.chats ? Date.now() : 0), late = useRef(0)
-	const load = () => { if (!start.uid) return; at.current = Date.now(); api<{ chats?: Talk[], unread: number, asks: number, mark: string }>('GET', '/chats?have=' + mark.current).then((r) => { badge(r.unread); if (r.chats) { mark.current = r.mark; set(r.chats); setAsks(r.asks) } }).catch(() => {}) }
+	const [list, set] = useState<Talk[] | null>(start.chats?.chats ?? null), [asks, setAsks] = useState(start.chats?.asks ?? 0), [me, setMe] = useState<Presence | null>(start.chats?.me ?? null), mark = useRef(''), at = useRef(start.chats ? Date.now() : 0), late = useRef(0)
+	const load = () => { if (!start.uid) return; at.current = Date.now(); api<{ chats?: Talk[], unread: number, asks: number, me: Presence | null, mark: string }>('GET', '/chats?have=' + mark.current).then((r) => { badge(r.unread); if (r.chats) { mark.current = r.mark; set(r.chats); setAsks(r.asks); setMe(r.me) } }).catch(() => {}) }
 	const soon = () => { clearTimeout(late.current); late.current = window.setTimeout(load, 150) }
 	useEffect(() => { if (Date.now() - at.current > 3000) load(); else badge(start.chats?.unread ?? 0); const i = setInterval(() => { if (Date.now() - at.current > (document.hidden ? 60000 : shown ? (pushed() ? 10000 : 5000) : 30000)) load() }, 1000), v = () => { if (!document.hidden) soon() }, read = (e: Event) => { if (!shown) return soon(); mark.current = ''; set((l) => { if (!l) return l; const x = l.map((c) => (c.token === (e as CustomEvent).detail && c.unread ? { ...c, unread: 0 } : c)); badge(x.filter((c) => c.unread > 0 && c.notify !== 'none').length); return x }) }; document.addEventListener('visibilitychange', v); addEventListener('rtv-chats', soon); addEventListener('rtv-read', read); return () => { removeEventListener('rtv-read', read); clearInterval(i); document.removeEventListener('visibilitychange', v); removeEventListener('rtv-chats', soon) } }, [shown])
-	return { list, soon, asks }
+	return { list, soon, asks, me }
 }
 const place = () => ({ chat: /\/apps\/roundtable\/chat(\/|$)/.test(location.pathname), token: location.pathname.match(/\/apps\/roundtable\/(?:r|chat)\/(\w+)/)?.[1] ?? '' })
 
 function App() {
 	const [token, setToken] = useState(start.token), [chat, setChat] = useState(!!start.chat && !!start.uid), [meetFor, setMeetFor] = useState('')
-	const { list: chats, soon: chatsSoon, asks } = useChats(chat), waiting = (chats ?? []).filter((c) => c.unread > 0 && c.notify !== 'none').length
+	const { list: chats, soon: chatsSoon, asks, me: myself } = useChats(chat), waiting = (chats ?? []).filter((c) => c.unread > 0 && c.notify !== 'none').length
 	const [conn, setConn] = useState<RoomConn | null>(null)
 	const [callConn, setCallConn] = useState<RoomConn | null>(null)
 	const [call, setCall] = useState<Call | null>(null)
@@ -201,7 +201,7 @@ function App() {
 
 	const { Foyer, Invited, Watch, Prejoin, Stage } = kit ?? {} as Kit, wait = <main class="rtv-home"><div class="rtv-wait" aria-label={t('Loading')} /></main>
 	return <div class={'rtv' + (start.uid ? '' : ' guest') + (token ? ' in-room' : '') + (chat ? ' in-chat' : '') + (call && !mini && callConn?.state ? ' under' : '')}>
-		{chat && !(gate && !conn?.sid) && !(conn && !conn.admitted) ? <ChatView key="chat" chats={chats} asks={asks} token={token} conn={right} s={right?.state ?? null} fail={fail || (right?.over && right.error === 'not_found' ? t('This room does not exist or is closed to you.') : '')} open={(tk: string, id?: string | number) => open(tk, false, true, id ? String(id) : '')} tables={() => open('')} join={() => setPre(true)} inCall={!!call && callConn === conn} reload={chatsSoon} />
+		{chat && !(gate && !conn?.sid) && !(conn && !conn.admitted) ? <ChatView key="chat" chats={chats} asks={asks} me={myself} token={token} conn={right} s={right?.state ?? null} fail={fail || (right?.over && right.error === 'not_found' ? t('This room does not exist or is closed to you.') : '')} open={(tk: string, id?: string | number) => open(tk, false, true, id ? String(id) : '')} tables={() => open('')} join={() => setPre(true)} inCall={!!call && callConn === conn} reload={chatsSoon} />
 		: !token ? <Part key="home" of="HomeView" home={home} open={open} plan={() => setPlan({})} reload={load} chat={() => open('', false, true)} unread={waiting} />
 			: fail || (right?.over && right.error === 'not_found') ? <main class="rtv-gate"><p>{fail || t('This room does not exist or is closed to you.')}</p>{start.uid && <button class="rtv-btn" onClick={() => open('')}>{t('Back to today')}</button>}</main>
 				: conn?.shut ? <main class="rtv-gate"><h2>{t('You are no longer in this room.')}</h2><button class="rtv-btn go" onClick={() => location.reload()}>{t('Come in again')}</button></main>

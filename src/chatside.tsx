@@ -61,7 +61,7 @@ export function Details({ conn, s, c, close, left, open }: { open: (t: string) =
 			{two && !c?.self && <button class="rtv-btn s" onClick={() => setGroup(true)}><Icon name="plus" />{t('New group with {name}', { name: c?.name ?? s.room.name })}</button>}
 			{!two && <button class="rtv-btn bad s" onClick={() => setSure(true)}><Icon name="door" />{t('Leave the group')}</button>}</div>
 		{sure && <Leave token={conn.token} name={s.room.name} me={s.me.id} close={() => setSure(false)} left={left} />}{group && <Group group first={s.members.filter((m) => m.id !== s.me.id).map((m) => ({ id: m.id, name: m.name }))} close={() => setGroup(false)} open={open} />}
-		{c?.kind === 'direct' && c.status?.text && <p class="none">{c.status.icon} {c.status.text}</p>}
+		
 	</div></aside>
 }
 

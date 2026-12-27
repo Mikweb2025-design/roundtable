@@ -5,7 +5,7 @@ type Lane = 'video' | 'screen'
 interface Pub { pc: RTCPeerConnection, pending: RTCIceCandidateInit[] }
 /** So often in a row the way to the server may fail before the whole connection is made anew. */
 const FAILS = 2
-interface Sub { pc: RTCPeerConnection, sid: string, pending: RTCIceCandidateInit[], streamId?: string, size?: Size, since?: number, tries?: number, least?: Size, leastAt?: number, pause?: number, bytes?: number, looked?: number }
+interface Sub { at: number, pc: RTCPeerConnection, sid: string, pending: RTCIceCandidateInit[], streamId?: string, size?: Size, since?: number, tries?: number, least?: Size, leastAt?: number, pause?: number, bytes?: number, looked?: number }
 
 /**
  * Speaks the protocol of the Nextcloud signaling server, the one Talk uses for large calls:
@@ -61,6 +61,8 @@ export class Sfu implements Transport {
 	}
 
 	onLost: () => void = () => {}
+	/** The shared screen does not get through. */
+	onDark: () => void = () => {}
 	private tx(m: any) { if (this.ws.readyState === 1) this.ws.send(JSON.stringify(m)) }
 	private to(session: string, data: any) { this.tx({ type: 'message', message: { recipient: { type: 'session', sessionid: session }, data } }) }
 
@@ -95,7 +97,7 @@ export class Sfu implements Transport {
 		}
 		const down = () => {
 			if (this.closed || this.pubs.get(lane) !== pub) return
-			if (lane === 'screen') { if (++this.dark > FAILS) { pc.close(); this.pubs.delete('screen'); this.dark = 0; return } } else if (++this.fails > FAILS) { this.onLost(); return }
+			if (lane === 'screen') { if (++this.dark > FAILS) { pc.close(); this.pubs.delete('screen'); this.dark = 0; this.onDark(); return } } else if (++this.fails > FAILS) { this.onLost(); return }
 			window.setTimeout(() => { if (!this.closed && this.pubs.get(lane) === pub) void this.publish(lane) }, 1000)
 		}
 		// An offer nobody answers never fails by itself, and nobody would hear or see this person.
@@ -173,7 +175,9 @@ export class Sfu implements Transport {
 	}
 
 	private ask(sid: string, lane: Lane, force = false) {
-		const session = this.toRemote.get(sid), id = lane + sid, now = Date.now()
+		const session = this.toRemote.get(sid), id = lane + sid, now = Date.now(), had = this.subs.get(id)
+		// A slow line is still finding its way: asking anew would begin all over again.
+		if (!force && had && now - had.at < 8000 && /new|connecting/.test(had.pc.connectionState)) return
 		if (!session || !this.inside || (!force && this.subs.get(id)?.pc.connectionState === 'connected') || now - (this.asked.get(id) ?? 0) < (force ? 300 : 4000)) return
 		this.asked.set(id, now)
 		this.to(session, { type: 'requestoffer', roomType: lane })
@@ -194,7 +198,7 @@ export class Sfu implements Transport {
 				const box = from === this.own ? this.pubs.get(lane) : this.subs.get(lane + sid)
 				if (c && box) { if (box.pc.remoteDescription) await box.pc.addIceCandidate(c); else box.pending.push(c) }
 			} else if (d.type === 'roundtable' && sid) {
-				if (d.data.k === 'pub') { if (this.want.has(sid)) this.ask(sid, d.data.lane, true) }
+				if (d.data.k === 'pub') { if (this.want.has(sid)) { const l = d.data.lane; if (Date.now() - (this.asked.get(l + sid) ?? 0) < 300) window.setTimeout(() => { if (!this.closed && this.want.has(sid) && this.subs.get(l + sid)?.pc.connectionState !== 'connected') this.ask(sid, l, true) }, 350); else this.ask(sid, l, true) } }
 				else if (d.data.k === 'unscreen') this.unscreen(sid)
 				else this.onData(sid, d.data)
 			}
@@ -203,7 +207,7 @@ export class Sfu implements Transport {
 
 	private async subscribe(from: string, sid: string, lane: Lane, d: any) {
 		this.subs.get(lane + sid)?.pc.close()
-		const pc = this.pc(), sub: Sub = { pc, sid, pending: [], streamId: d.sid }
+		const pc = this.pc(), sub: Sub = { at: Date.now(), pc, sid, pending: [], streamId: d.sid }
 		this.subs.set(lane + sid, sub)
 		const r = this.remotes.get(sid) ?? remote(sid)
 		this.remotes.set(sid, r)

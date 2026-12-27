@@ -13,7 +13,11 @@ export function cover(pw: number, ph: number, w: number, h: number) {
  */
 export function fit(el: HTMLVideoElement): () => void {
 	const box = el.parentElement
-	if (!apple() || !box || box.matches('.screen, .sc')) return () => {}
+	if (!apple() || !box) return () => {}
+	if (box.matches('.screen, .sc')) { // only woken after the phone was locked
+		const up = () => { if (!document.hidden && el.srcObject) el.play().catch(() => {}) }
+		document.addEventListener('visibilitychange', up); return () => document.removeEventListener('visibilitychange', up)
+	}
 	const c = document.createElement('canvas'), g = c.getContext('2d', { alpha: false })!
 	c.className = 'fit' + (el.classList.contains('mirror') ? ' mirror' : ''); c.setAttribute('aria-hidden', 'true')
 	el.after(c)

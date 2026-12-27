@@ -1,16 +1,16 @@
 # Round Table: the guide
 
-Round Table brings you together at one table in Nextcloud: with video calls, chat and small rituals that make a meeting easier. This guide explains every function step by step. You do not have to read it all: pick what you need right now. It is for version 0.30.0.
+Round Table brings you together at one table in Nextcloud: with video calls, chat and small rituals that make a meeting easier. This guide explains every function step by step. You do not have to read it all: pick what you need right now. It is for version 0.31.0.
 
 ## Contents
 
 - **Getting started**: [The start page](#home) · [Planning a meeting](#plan) · [The room](#room) · [Inviting people](#people) · [Before you join](#prejoin) · [In the call](#call) · [Views and surroundings](#layouts) · [Installing it as an app](#install)
 - **Together**: [The menu “Together”](#menu_together) · [Board](#board) · [Poll](#poll) · [Questions from the room](#questions) · [Groups](#groups) · [The sword goes round](#sword) · [Joust](#joust) · [The mirror](#mirror) · [The black knight](#knight) · [What became of it?](#quests) · [The well](#well) · [Barometer](#barometer) · [Silent round](#round) · [Blow the horn](#horn) · [Quiet signs](#signs)
-- **Just for you**: [The menu “Just for you”](#menu_foryou) · [Background and filters](#look) · [Captions and translation](#captions) · [Bridge of languages](#bridge) · [What was that?](#again) · [Whispering](#whisper) · [Ask the AI](#askai) · [Ask Merlin](#merlin) · [The raven](#raven)
+- **Just for you**: [The menu “Just for you”](#menu_foryou) · [Background and filters](#look) · [Captions and translation](#captions) · [Bridge of languages](#bridge) · [What was that?](#again) · [Voices around you](#voices) · [Whispering](#whisper) · [Ask the AI](#askai) · [Ask Merlin](#merlin) · [The raven](#raven)
 - **This meeting**: [The menu “This meeting”](#menu_meeting) · [Write it down](#note) · [Map of the realm](#realm) · [Topics and time](#topics) · [Goal of the meeting](#grail) · [Seal it together](#seal) · [Recording](#record) · [Transcript](#transcript) · [Lanterns](#lanterns) · [Leaving and ending](#end)
 - **After the meeting**: [Meeting notes](#notes) · [The herald](#herald) · [Watching it again](#replay) · [Poster](#poster)
 - **When you cannot be there**: [The chair that speaks](#chair) · [Call me when it is time](#callme) · [Settling topics beforehand](#early)
-- **Chat**: [The chat](#chat) · [New conversation or group](#newgroup) · [Ask everybody](#ask) · [List for everybody](#tick) · [Seals of wax](#seals) · [Writing faster and nicer](#writing) · [Voice messages](#voice) · [Sending photos and files](#files) · [Reading documents](#documents) · [Working with messages](#messages) · [The chat on your phone](#chatphone)
+- **Chat**: [The chat](#chat) · [Your status](#status) · [New conversation or group](#newgroup) · [Ask everybody](#ask) · [List for everybody](#tick) · [Seals of wax](#seals) · [Writing faster and nicer](#writing) · [Voice messages](#voice) · [Sending photos and files](#files) · [Reading documents](#documents) · [Working with messages](#messages) · [The chat on your phone](#chatphone)
 - **Livestream**: [Livestream](#stream)
 - **Calendar**: [A video call in the calendar](#calendar)
 - **For administrators**: [Connections](#connections) · [AI services](#ai) · [Installing on Android and iPhone](#phones)
@@ -634,6 +634,29 @@ Did you miss something? Hear what was just said once more, without interrupting 
 - Only you hear it, and nothing of it is stored.
 - If the transcript is on, you read the words along with it.
 
+<a id="voices"></a>
+
+### Voices around you
+
+You decide how loud and from which side you hear each person. It is only for your ears, nobody else notices.
+
+![Voices around you](en/voices.jpg)
+
+**How to**
+
+1. Press L in the call, or open **More**, then **Just for you**, then **Voices around you**.
+2. Drag a person closer to you: they get louder. Drag them away: they get quieter.
+3. Drag them to the left or right: with headphones you hear them from that side.
+4. Drag them over the edge of the table: you no longer hear them in this call.
+
+**Good to know**
+
+- **Even out the voices** makes quiet people louder and loud ones quieter by itself.
+- **Spread them around me** seats everybody around you, which makes voices easier to tell apart.
+- A double click on a person, or **All as usual**, brings the normal volume back.
+- A small ear on somebody's picture shows that you hear them differently.
+- Next time it sounds the same again. Only somebody you silenced completely is heard again.
+
 <a id="whisper"></a>
 
 ### Whispering
@@ -1107,6 +1130,29 @@ Here you write to each other between meetings: with one person, in groups or in 
 - There, moderators can let messages disappear after a day, a week or a month.
 - Many conversations? The three dots beside one put it **into a folder**, only for you.
 
+<a id="status"></a>
+
+### Your status
+
+Raise a banner with an emoji, words and a colour. In the chat the others see what you are doing and whether you have time.
+
+![Your status](en/banner.jpg)
+
+**How to**
+
+1. In the chat, click your picture at the top left.
+2. Choose an emoji and write a few words, or take one of the suggestions.
+3. Under **Are you there?** choose **Do not disturb**, for example.
+4. Under **For how long?** choose when all of it comes down by itself.
+5. Click **Raise the banner**.
+
+**Good to know**
+
+- The star keeps a status for the next time.
+- With **Do not disturb** nothing rings. Whoever writes to you reads until when you do not want to be disturbed.
+- With **Invisible** the others think you are offline.
+- It is the same status as everywhere in Nextcloud. Only the colour exists here alone.
+
 <a id="newgroup"></a>
 
 ### New conversation or group
@@ -1460,6 +1506,7 @@ These keys make many things quicker in a call. Just press the one key, without C
 - **C**: open or close chat, meeting notes and people at the side.
 - **B**: background and filters.
 - **R**: What was that? Hear the last thing said once more.
+- **L**: voices around you, how loud you hear whom.
 - **O**: ask Merlin, only for members.
 - **D**: write down a decision.
 - **T**: write down a task.

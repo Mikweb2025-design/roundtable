@@ -1,0 +1,38 @@
+// Voices around you: closer is louder, further is quieter, beyond the table silent, from the right side, evened out, remembered. Measures what reaches the loudspeaker. node tests/e2e/near.mjs <dir>
+import { api, person, problems, tool, view } from './lib.mjs'
+const out = process.argv[2], sleep = (ms) => new Promise((r) => setTimeout(r, ms)); let bad = 0
+const ok = (n, c, x = '') => { if (!c) bad++; console.log(c ? 'ok  ' : 'FAIL', n, x) }
+const [A, M, F] = await Promise.all([person('anna'), person('marco', { sound: process.env.SOFT }), person('sofia', { w: 390, h: 780 })])
+await A.ctx.addInitScript(() => { // a microphone in front of the loudspeaker, left and right
+	const real = AudioNode.prototype.connect
+	AudioNode.prototype.connect = function (to, ...x) { if (to instanceof AudioDestinationNode && !this.context.earsOff) { const c = this.context, s = c.createChannelSplitter(2); real.call(this, s); window.ear = [0, 1].map((i) => { const a = c.createAnalyser(); a.fftSize = 32768; real.call(s, a, i); return a }) } return real.call(this, to, ...x) }
+	window.listen = async (ms) => { let l = 0, r = 0, n = 0; const end = Date.now() + ms, b = new Float32Array(32768); while (Date.now() < end) { await new Promise((k) => setTimeout(k, 400)); if (!window.ear) continue; const e = window.ear.map((a) => { a.getFloatTimeDomainData(b); return b.reduce((s, v) => s + v * v, 0) / b.length }); l += e[0]; r += e[1]; n++ } return n ? [Math.sqrt(l / n), Math.sqrt(r / n)] : [0, 0] }
+})
+await A.app(); const { token } = await api(A, 'POST', '/rooms', { name: 'Voices', kind: 'meeting', members: ['marco', 'sofia'] }); await api(A, 'POST', `/r/${token}/open`).catch(() => {})
+const enter = async (p) => { await p.app('/r/' + token); const pre = p.page.locator('.rtv-pre .go'); if (!await pre.waitFor({ timeout: 3500 }).then(() => 1, () => 0)) { await p.page.locator('.rtv-room .acts .go, .rtv-room .acts .live').first().click(); await pre.waitFor() } await pre.click(); await p.page.waitForSelector('.rtv-stage') }
+const P = A.page, who = (id, p = P) => p.locator(`.rtv-near .who[data-actor$="${id}"]`), val = (id, p = P) => who(id, p).getAttribute('aria-valuenow').then(Number)
+const drag = async (p, id, x, y) => { const f = await p.locator('.rtv-near .field').boundingBox(), b = await who(id, p).locator('.face').boundingBox(); await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await p.mouse.down(); for (let i = 1; i <= 8; i++) await p.mouse.move(b.x + b.width / 2 + (f.x + f.width * (x / 1.22 + 1) / 2 - b.x - b.width / 2) * i / 8, b.y + b.height / 2 + (f.y + f.height * (y / 1.22 + 1) / 2 - b.y - b.height / 2) * i / 8); await sleep(120); await p.mouse.up(); await sleep(350) }
+try {
+	await enter(A); await Promise.all([enter(M), enter(F)]); await P.waitForFunction(() => document.querySelectorAll('.rtv-stage .rtv-tile').length === 3 && !document.querySelector('.rtv-tile .link'), null, { timeout: 20000 })
+	await F.page.keyboard.press('m'); await sleep(600) // only Marco sounds
+	await P.keyboard.press('l'); await P.locator('.rtv-near').waitFor(); ok('key L opens it, two people stand there', await P.locator('.rtv-near .who').count() === 2); ok('everybody begins as usual', await val('marco') === 100 && await val('sofia') === 100)
+	await sleep(700); await P.screenshot({ path: out + '/near1.png' })
+	const usual = await P.evaluate(() => listen(4000)); ok('Marco can be heard', usual[0] > 0.0005, usual.map((x) => x.toFixed(4)).join(' '))
+	await drag(P, 'marco', 0, -0.28); ok('closer reads louder', await val('marco') >= 230, await val('marco')); const near = await P.evaluate(() => listen(4000)); ok('and is louder', near[0] > usual[0] * 1.7, (near[0] / usual[0]).toFixed(2) + ' times'); ok('without crackling', near[0] < 0.9)
+	await drag(P, 'marco', 0, -0.89); const far = await P.evaluate(() => listen(4000)); ok('further away is quieter', far[0] < usual[0] * 0.3 && far[0] > 0, (far[0] / usual[0]).toFixed(2) + ' times')
+	await drag(P, 'marco', -0.6, 0); const left = await P.evaluate(() => listen(4000)); ok('from the left', left[0] > left[1] * 2, left.map((x) => x.toFixed(4)).join(' ')); await P.screenshot({ path: out + '/near2.png' })
+	await drag(P, 'marco', 0.8, 0.78); await sleep(500); const none = await P.evaluate(() => listen(3000)); ok('beyond the table is silence', none[0] + none[1] < usual[0] * 0.02, none.map((x) => x.toFixed(5)).join(' ')); ok('and it says so', /do not hear Marco/.test(await who('marco').getAttribute('aria-valuetext'))); await P.screenshot({ path: out + '/near3.png' })
+	await P.keyboard.press('Escape'); ok('Escape closes it', !await P.locator('.rtv-near').count()); ok('the picture of Marco shows it', await P.locator('.rtv-tile .nr.off').count() === 1); const still = await P.evaluate(() => listen(2500)); ok('still silent with the table closed', still[0] + still[1] < usual[0] * 0.02)
+	await P.locator('.rtv-tile .nr.off').click(); await who('marco').waitFor(); ok('the mark leads back to the table', true)
+	await who('marco').dblclick(); await sleep(400); ok('a double click brings back', await val('marco') === 100 && !await P.locator('.rtv-tile .nr').count())
+	await who('marco').focus(); for (let i = 0; i < 3; i++) await P.keyboard.press('ArrowUp'); ok('arrow keys, too', await val('marco') > 150, await val('marco')); const v = await val('marco'); await P.keyboard.press('ArrowLeft'); ok('sideways keeps the loudness', Math.abs(await val('marco') - v) <= 5)
+	await P.getByRole('button', { name: 'Spread them around me' }).click(); await sleep(300); const xs = await P.locator('.rtv-near .who').evaluateAll((l) => l.map((e) => parseFloat(e.style.left))); ok('spread: one left, one right', Math.min(...xs) < 45 && Math.max(...xs) > 55, xs.join(' '))
+	await P.getByRole('switch', { name: 'Even out the voices' }).click(); await sleep(4000); ok('evening out is on', await P.getByRole('switch', { name: 'Even out the voices' }).getAttribute('aria-checked') === 'true')
+	await drag(P, 'marco', 0.3, -0.3); const kept = await val('marco'); await drag(P, 'sofia', 0.85, 0.75); await sleep(500)
+	ok('nobody else notices', !await M.page.locator('.nr').count() && await M.page.evaluate(() => !localStorage.getItem('roundtable.near')))
+	await P.reload(); await enter(A); await sleep(1500); await P.keyboard.press('l'); await who('marco').waitFor(); ok('remembered after coming back', Math.abs(await val('marco') - kept) <= 5, `${kept} ${await val('marco')}`); ok('but silence is not', await val('sofia') === 100); ok('evening out is remembered', await P.getByRole('switch', { name: 'Even out the voices' }).getAttribute('aria-checked') === 'true')
+	await P.getByRole('button', { name: 'All as usual' }).click(); await P.keyboard.press('Escape'); await view(A, 'Round table'); await sleep(900); await P.screenshot({ path: out + '/near5.png' })
+	await tool(F, 'Voices around you'); await who('marco', F.page).waitFor(); await sleep(800); await F.page.screenshot({ path: out + '/near4.png' }); ok('fits a phone', await F.page.evaluate(() => { const e = document.querySelector('.rtv-near'), b = e.getBoundingClientRect(); return b.left >= 0 && b.right <= innerWidth && b.top >= 0 && b.bottom <= innerHeight && e.scrollWidth <= e.clientWidth + 1 && e.scrollHeight <= e.clientHeight + 1 }))
+} catch (e) { bad++; console.log('FAIL', String(e.message).split('\n').slice(0, 4).join(' | ')); await P.screenshot({ path: out + '/near-fail.png' }) }
+await api(A, 'POST', `/r/${token}/call/end`).catch(() => {}); await api(A, 'DELETE', '/r/' + token).catch(() => {})
+console.log('problems', [...new Set(problems)], 'FAILED', bad); await Promise.all([A, M, F].map((p) => p.close()))

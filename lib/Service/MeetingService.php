@@ -30,6 +30,7 @@ class MeetingService {
 		private MediaService $media,
 		private KnightService $knights,
 		private MirrorService $mirrors,
+		private BannerService $banners,
 		private RavenService $ravens,
 		private IStatusManager $status,
 		private LoggerInterface $logger,
@@ -102,12 +103,12 @@ class MeetingService {
 		$this->notifier->send(array_diff($this->rooms->memberIds($room), $here, [$actor->id]), 'call', $room, ['by' => $actor->uid ?? '', 'byName' => $actor->name]);
 	}
 
-	public function leftCall(array $room, string $actorId): void {
+	public function leftCall(array $room, string $actorId, int $at = 0): void {
 		// With another device they may still be in it.
 		if ($this->db->count('rtv_sessions', ['actor' => $actorId, 'in_call' => 1, 'seen_at' => ['>', time() - RoomService::SESSION_TTL]]) === 0) {
 			$this->freeStatus($actorId);
 		}
-		$this->endIfEmpty($room);
+		$this->endIfEmpty($room, $at);
 		$this->db->bump($room['id']);
 	}
 
@@ -167,7 +168,7 @@ class MeetingService {
 			return;
 		}
 		try {
-			$this->status->revertUserStatus($actorId, IUserStatus::MESSAGE_CALL, IUserStatus::BUSY);
+			$this->banners->back($actorId, fn () => $this->status->revertUserStatus($actorId, IUserStatus::MESSAGE_CALL, IUserStatus::BUSY));
 			// Without an earlier status there is nothing to go back to, and "In a call" would stay forever.
 			if (class_exists(StatusService::class)) {
 				$service = Server::get(StatusService::class);
@@ -186,26 +187,28 @@ class MeetingService {
 		if ($old) {
 			$this->db->delete('rtv_sessions', ['id' => array_column($old, 'id')]);
 			$this->db->delete('rtv_signals', ['to_sid' => array_column($old, 'sid')]);
-			foreach ($old as $s) {
-				if ($s['in_call'] === 1) {
-					$this->leftCall($room, $s['actor']);
-				}
+			// Nobody said goodbye: then it was over when somebody was last heard of, not when it is noticed.
+			$in = array_filter($old, fn ($s) => $s['in_call'] === 1);
+			$at = $in ? max(array_column($in, 'seen_at')) : 0;
+			foreach ($in as $s) {
+				$this->leftCall($room, $s['actor'], $at);
 			}
 		}
 		$this->endIfEmpty($room);
 	}
 
-	private function endIfEmpty(array $room): void {
+	private function endIfEmpty(array $room, int $at = 0): void {
 		$call = $this->call($room);
 		if ($call !== null && $call['started_at'] < time() - 5 && !$this->cast->stage($room, $this->db->all('rtv_sessions', ['room_id' => $room['id'], 'in_call' => 1]))) {
-			$this->endCall($room, $call);
+			$this->endCall($room, $call, $at);
 		}
 	}
 
-	public function endCall(array $room, array $call): void {
+	public function endCall(array $room, array $call, int $at = 0): void {
+		$now = $at > 0 ? max($call['started_at'], min(time(), $at)) : time();
 		$this->groups->close($room, $call);
 		// Only one request may close a call, even if several clients notice at once.
-		if ($this->db->update('rtv_calls', ['ended_at' => time()], ['id' => $call['id'], 'ended_at' => 0]) !== 1) {
+		if ($this->db->update('rtv_calls', ['ended_at' => $now], ['id' => $call['id'], 'ended_at' => 0]) !== 1) {
 			return;
 		}
 		if ($this->cast->air($room, false)) {
@@ -216,10 +219,9 @@ class MeetingService {
 				$this->logger->warning('Round Table: the media server did not empty a room', ['app' => 'roundtable', 'exception' => $e]);
 			}
 		}
-		$now = time();
 		$call['ended_at'] = $now;
 		foreach ($this->db->all('rtv_points', ['room_id' => $room['id'], 'state' => 'active']) as $p) {
-			$this->db->update('rtv_points', ['state' => 'done', 'spent' => $p['spent'] + $now - $p['started_at']], ['id' => $p['id']]);
+			$this->db->update('rtv_points', ['state' => 'done', 'spent' => $p['spent'] + max(0, $now - $p['started_at'])], ['id' => $p['id']]);
 		}
 		foreach ($this->db->all('rtv_sessions', ['room_id' => $room['id'], 'in_call' => 1]) as $s) {
 			$this->freeStatus($s['actor']);
@@ -386,13 +388,8 @@ class MeetingService {
 
 	public function go(array $room, ?array $point): void {
 		$now = time();
-		foreach ($this->db->all('rtv_points', ['room_id' => $room['id'], 'state' => 'active']) as $p) {
-			if ($point === null || $p['id'] !== $point['id']) {
-				$this->db->update('rtv_points', ['state' => 'done', 'spent' => $p['spent'] + $now - $p['started_at']], ['id' => $p['id']]);
-			}
-		}
-		if ($point !== null && $point['state'] !== 'active') {
-			$this->db->update('rtv_points', ['state' => 'active', 'started_at' => $now], ['id' => $point['id']]);
+		$fresh = $this->db->transaction(fn () => $this->turnTo($room, $point, $now));
+		if ($fresh) {
 			$this->ringTopic($room, $point, 2, 0);
 			$this->ravens->topic($room, $point);
 		}
@@ -405,6 +402,22 @@ class MeetingService {
 			}
 		}
 		$this->db->bump($room['id']);
+	}
+
+	/** Two people may turn the page in the same moment; the room is held, so that only one topic runs. */
+	private function turnTo(array $room, ?array $point, int $now): bool {
+		$this->db->update('rtv_rooms', ['id' => $room['id']], ['id' => $room['id']]);
+		$point = $point === null ? null : $this->db->one('rtv_points', ['id' => $point['id']]);
+		foreach ($this->db->all('rtv_points', ['room_id' => $room['id'], 'state' => 'active']) as $p) {
+			if ($point === null || $p['id'] !== $point['id']) {
+				$this->db->update('rtv_points', ['state' => 'done', 'spent' => $p['spent'] + $now - $p['started_at']], ['id' => $p['id']]);
+			}
+		}
+		if ($point !== null && $point['state'] !== 'active') {
+			$this->db->update('rtv_points', ['state' => 'active', 'started_at' => $now], ['id' => $point['id']]);
+			return true;
+		}
+		return false;
 	}
 
 	private function ringTopic(array $room, array $point, int $level, int $minutes): void {

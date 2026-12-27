@@ -21,8 +21,8 @@ export function Minutes({ value, set, name }: { value: number, set: (n: number) 
 
 /** Minutes of a topic that everybody sees. Waits until the clicking is over, because every change also moves the calendar entry. */
 export function PointMinutes({ conn, p }: { conn: RoomConn, p: Point }) {
-	const [v, setV] = useState(p.minutes), due = useRef(0), mine = useRef(p.minutes)
-	const send = () => { due.current = 0; const minutes = mine.current; void attempt(() => conn.act('PUT', `/points/${p.id}`, { minutes })) }
+	const [v, setV] = useState(p.minutes), due = useRef(0), mine = useRef(p.minutes), real = useRef(p.minutes); real.current = p.minutes
+	const send = () => { due.current = 0; const minutes = mine.current; void attempt(() => conn.act('PUT', `/points/${p.id}`, { minutes })).then((ok) => { if (!ok && !due.current) { mine.current = real.current; setV(real.current) } }) }
 	useEffect(() => { if (!due.current) { setV(p.minutes); mine.current = p.minutes } }, [p.minutes])
 	useEffect(() => () => { if (due.current) { clearTimeout(due.current); send() } }, [])
 	return <Minutes name={p.title} value={v} set={(x) => { setV(x); mine.current = x; clearTimeout(due.current); due.current = window.setTimeout(send, 600) }} />

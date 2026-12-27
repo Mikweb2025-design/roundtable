@@ -504,8 +504,9 @@ class CalendarService {
 				}
 				$target = $c['uri'] === 'tasks' || $target === null ? $c : $target;
 			}
-			if ($target === null) {
-				return null;
+			if ($target === null) { // a new account has a calendar for events only: the first task brings its list along
+				$target = ['id' => $backend->createCalendar($this->principal($uid), 'tasks', ['{DAV:}displayname' => $this->l10n->get('roundtable', $this->l10n->getUserLanguage($this->users->get($uid)))->t('Tasks'), '{http://apple.com/ns/ical/}calendar-color' => '#e5b45f',
+					'{urn:ietf:params:xml:ns:caldav}supported-calendar-component-set' => new \Sabre\CalDAV\Xml\Property\SupportedCalendarComponentSet(['VTODO'])]), 'uri' => 'tasks'];
 			}
 			$id = 'roundtable-' . bin2hex(random_bytes(10));
 			$v = new VCalendar(['PRODID' => '-//Round Table//Nextcloud//EN']);

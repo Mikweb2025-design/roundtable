@@ -185,6 +185,13 @@ class RoomService {
 	/** Mails people the way into a room that exists already: through the calendar if it has an event, otherwise directly. */
 	public function invite(array $room, string $by, array $uids, array $guests): int {
 		$to = $this->addresses($room, $by, $uids, $guests);
+		$known = $guests && $room['cal_object'] !== '' ? $this->calendar->attendees($room) : [];
+		$twice = array_values(array_filter($guests, fn ($g) => in_array($g['email'], $known, true)));
+		if ($twice) { // the calendar would not write to them a second time
+			$mails = array_column($twice, 'email');
+			return $this->invites->send($room, $this->link($room), $by, array_values(array_filter($to, fn ($t) => in_array($t['email'], $mails, true))))
+				+ $this->invite($room, $by, $uids, array_values(array_filter($guests, fn ($g) => !in_array($g['email'], $known, true))));
+		}
 		if ($to && !($room['cal_object'] !== '' && $room['state'] === 'open' && ($room['starts_at'] > time() || $room['kind'] === 'space') && $this->calendar->invite($room, $to))) {
 			return $this->invites->send($room, $this->link($room), $by, $to);
 		}
@@ -289,7 +296,7 @@ class RoomService {
 		return ['id' => $m['id'], 'actor' => $m['actor'], 'name' => str_starts_with($m['actor'], 'guest:') ? $m['actor_name'] : $this->name($m['actor']),
 			'kind' => $m['kind'], 'body' => $m['deleted'] ? '' : $m['body'], 'meta' => $m['meta'] !== '' && !$m['deleted'] ? $this->publicMeta($m) : null,
 			'replyTo' => $m['reply_to'], 'at' => $m['created_at'], 'edited' => $m['edited_at'] > 0, 'deleted' => $m['deleted'] === 1, 'reacts' => $reacts,
-			'thread' => $m['thread_id'], 'pinned' => $m['pinned'] > 0, 'ends' => $m['expires_at']] + ($m['wants'] > 0 ? ['wants' => true] : []) + (!$m['deleted'] && ($m['was'] ?? '') !== '' ? ['was' => true] : []);
+			'thread' => $m['thread_id'], 'pinned' => $m['pinned'] > 0, 'ends' => $m['expires_at'] >= WellService::HELD ? 0 : $m['expires_at']] + ($m['wants'] > 0 ? ['wants' => true] : []) + (!$m['deleted'] && ($m['was'] ?? '') !== '' ? ['was' => true] : []);
 	}
 
 	private function publicMeta(array $m): array {
@@ -335,9 +342,17 @@ class RoomService {
 			}
 			$by[$r['message_id']][$r['emoji']][] = $r['actor'];
 		}
+		// An answer to something further up brings the beginning of it along: not everybody has it in front of them.
+		$far = array_values(array_diff(array_unique(array_filter(array_column($rows, 'reply_to'))), $ids));
+		$re = [];
+		foreach ($far ? $this->db->all('rtv_messages', ['id' => $far]) : [] as $m) {
+			if ($m['expires_at'] === 0 || $m['expires_at'] > time()) {
+				$re[$m['room_id']][$m['id']] = ['id' => $m['id'], 'name' => str_starts_with($m['actor'], 'guest:') ? $m['actor_name'] : $this->name($m['actor']), 'body' => $m['deleted'] ? '' : mb_substr($m['body'], 0, 160), 'deleted' => $m['deleted'] === 1];
+			}
+		}
 		$wells = $this->wells($rows);
 		$threads = $this->db->threads($ids);
-		return array_map(fn ($m) => $this->messageView($m, array_map(fn ($e, $a) => ['e' => $e, 'by' => $a], array_keys($by[$m['id']] ?? []), $by[$m['id']] ?? [])) + ['replies' => $threads[$m['id']] ?? null] + ($m['wants'] === 1 || isset($votes[$m['id']]) ? ['votes' => (object)($votes[$m['id']] ?? [])] : []) + (isset($ticks[$m['id']]) ? ['ticks' => (object)$ticks[$m['id']]] : []) + (isset($wells[$m['id']]) ? ['coins' => $wells[$m['id']]] : []), $rows);
+		return array_map(fn ($m) => $this->messageView($m, array_map(fn ($e, $a) => ['e' => $e, 'by' => $a], array_keys($by[$m['id']] ?? []), $by[$m['id']] ?? [])) + ['replies' => $threads[$m['id']] ?? null] + (isset($re[$m['room_id']][$m['reply_to']]) ? ['re' => $re[$m['room_id']][$m['reply_to']]] : []) + ($m['wants'] === 1 || isset($votes[$m['id']]) ? ['votes' => (object)($votes[$m['id']] ?? [])] : []) + (isset($ticks[$m['id']]) ? ['ticks' => (object)$ticks[$m['id']]] : []) + (isset($wells[$m['id']]) ? ['coins' => $wells[$m['id']]] : []), $rows);
 	}
 
 	/** Who has thrown a coin into which well. What they think stays down there until it has shown. @return array<int,list<array>> */
@@ -416,7 +431,9 @@ class RoomService {
 		}
 		$next = array_values(array_filter($rest, fn ($m) => $m['uid'] === $to))[0] ?? array_values(array_filter($rest, fn ($m) => $m['role'] === 'moderator'))[0] ?? $rest[0];
 		$this->db->transaction(function () use ($room, $next): void {
-			$this->db->update('rtv_members', ['role' => 'owner'], ['id' => $next['id']]);
+			if ($this->db->update('rtv_members', ['role' => 'owner'], ['id' => $next['id'], 'role' => $next['role']]) !== 1) {
+				throw new Refused('busy', 409); // they left in this very moment
+			}
 			$this->db->update('rtv_rooms', ['owner' => $next['uid'], 'cal_uri' => '', 'cal_object' => ''], ['id' => $room['id']]);
 		});
 		return true;

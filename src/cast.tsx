@@ -96,7 +96,8 @@ export function Curtain({ call, conn, cast }: { call: Call, conn: RoomConn, cast
 		if (busy.current) return
 		busy.current = true; call.transport?.send({ k: 'ga' }); setCount(3)
 		await new Promise((ok) => setTimeout(ok, 2900))
-		await attempt(() => conn.act('POST', '/cast/live')); busy.current = false
+		if (conn.inCall) await attempt(() => conn.act('POST', '/cast/live')) // whoever has hung up meanwhile opens no curtain
+		busy.current = false
 	}
 	if (count) return <div class="rtv-count" role="status"><span key={count}>{count}</span><p>{t('Get ready')}</p></div>
 	if (flash) return <div class="rtv-count air" role="status"><b><i />{t('You are live')}</b></div>
@@ -153,7 +154,7 @@ export function Watch({ call, conn, s, mini, expand, leave }: { call: Call, conn
 				<div class="grp"><B icon="hand" on={!!conn.live.hand} label={conn.live.hand ? t('Lower my hand') : t('I would like to speak')} click={() => { call.hand(!conn.live.hand); if (conn.live.hand) toast(t('The hosts see that you would like to speak.')) }} />
 					<label class="vol" title={t('Volume')}><Icon name="ear" /><input type="range" min="0" max="1" step="0.05" value={loud} aria-label={t('Volume')} onInput={(e) => { const v = +e.currentTarget.value; setLoud(v); setLoudness(v) }} /></label>
 					{(!!s.call?.transcript || call.captions.length > 0) && <B icon="quote" on={caps} label={caps ? t('Hide the captions') : t('Show the captions')} click={() => setCaps(!caps)} />}
-					<B cls="big-only" icon="focus" label={t('Full screen')} click={() => { document.fullscreenElement ? document.exitFullscreen() : stage.current?.requestFullscreen().catch(() => {}) }} /></div>
+					{document.fullscreenEnabled && <B cls="big-only" icon="focus" label={t('Full screen')} click={() => { document.fullscreenElement ? document.exitFullscreen() : stage.current?.requestFullscreen().catch(() => {}) }} />}</div>
 				<button class="rtv-round-b hang" aria-label={t('Leave')} title={t('Leave')} onClick={() => leave()}><Icon name="leave" /></button>
 			</footer>
 			{panel && <aside class="rtv-panel"><header><h2>{t('Questions')}</h2><button class="rtv-ib" aria-label={t('Close')} onClick={() => setPanel(false)}><Icon name="x" /></button></header><AskPanel conn={conn} cast={cast} /></aside>}

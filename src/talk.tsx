@@ -11,7 +11,7 @@ import { roomFor } from './popup'
 import { prefixed, wrapped, type Picked } from './logic'
 import { FileCard, FilePicker, systemText } from './files'
 import type { Message, State, Talk } from './types'
-import { Avatar, Icon, Later, Modal, attempt, focus, toast, useBack } from './ui'
+import { Avatar, Icon, Later, Modal, attempt, focus, toast, useBack, useCalm } from './ui'
 import { Recorder, Voice, taped } from './memo'
 import { Pics, albums, isPic } from './light'
 import { WellCard } from './wellcard'
@@ -175,7 +175,10 @@ export const sweepShelf = (gone = '') => {
 		}
 	} catch { /* private window */ }
 }
+/** Every open field of a conversation hears what is put into its draft from elsewhere: the panel of a call, or a message that did not get through. */
+const fields = new Map<string, Set<(v: string) => void>>()
 export const draft = (k: string, v?: string) => {
+	if (v !== undefined) fields.get(k)?.forEach((f) => f(v))
 	try {
 		const id = mark('draft', k)
 		if (v === undefined) { const [at, x] = JSON.parse(shelf().getItem(id) ?? '[0,""]'); if (at && Date.now() - at > 30 * 864e5) { shelf().removeItem(id); return '' } return x as string }
@@ -199,9 +202,10 @@ function Write({ conn, s, thread = 0, reply, setReply, edit, setEdit, sent, take
 	useEffect(() => { if (!thread && handed.token === conn.token) { const { files, text: x } = handed; handed.token = ''; handed.files = []; handed.text = ''; tray.add(files); if (x) setText(x) } }, [])
 	const now = useRef({ edit, reply }); now.current = { edit, reply }
 	const setText = (v: string) => { set(v); if (!edit) draft(key, v) }
+	useEffect(() => { const l = fields.get(key) ?? new Set(), f = (v: string) => { if (!now.current.edit) set(v) }; fields.set(key, l); l.add(f); return () => { l.delete(f); if (!l.size) fields.delete(key) } }, [key])
 	useLayoutEffect(() => { if (edit) { set(edit.body); ta.current?.focus() } }, [edit?.id])
 	useEffect(() => { if (reply) ta.current?.focus() }, [reply?.id])
-	useEffect(() => { if (thread || !setReply) return; const f = (m: Message, x: string) => { setReply(m); const v = ta.current?.value ?? ''; setText(v.startsWith(x) ? v : x + v); setTimeout(() => { const a = ta.current; if (a) { a.focus(); a.setSelectionRange(a.value.length, a.value.length) } }, 60) }; conn.speak = f; return () => { if (conn.speak === f) conn.speak = null } }, [conn, thread])
+	useEffect(() => { const f = (m: Message, x: string) => { const e = !!now.current.edit, v = e ? draft(key) : ta.current?.value ?? '', all = v.startsWith(x) ? v : x + v; if (e) setEdit(null); setReply?.(m); set(all); draft(key, all); setTimeout(() => { const a = ta.current; if (a) { a.focus(); a.setSelectionRange(a.value.length, a.value.length) } }, 60) }; conn.speaks.set(thread, f); return () => { if (conn.speaks.get(thread) === f) conn.speaks.delete(thread) } }, [conn, thread])
 	useLayoutEffect(() => { const e = ta.current; if (e && !GROWS) { e.style.height = 'auto'; e.style.height = Math.min(180, e.scrollHeight) + 'px' } }, [text, pop])
 	useEffect(() => () => conn.typing(0), [])
 	const word = text.match(/(?:^|\s)@([^\s@]*)$/)
@@ -300,7 +304,7 @@ function Write({ conn, s, thread = 0, reply, setReply, edit, setEdit, sent, take
 	const lines = (a: string) => change(prefixed(text, ta.current!.selectionStart, ta.current!.selectionEnd, a)), wrap = (a: string) => change(wrapped(text, ta.current!.selectionStart, ta.current!.selectionEnd, a))
 	const insert = (x: string) => { const e = ta.current, i = e?.selectionStart ?? text.length; setText(text.slice(0, i) + x + text.slice(e?.selectionEnd ?? i)); setPop(''); requestAnimationFrame(() => { e?.focus(); e?.setSelectionRange(i + x.length, i + x.length) }) }
 	const waits = useRef(false)
-	const later = (when_: number) => { if (waits.current) return; waits.current = true; void attempt(async () => { await conn.act('POST', '/later', { body: text.trim(), at: when_, thread }); setText(''); setPop(''); toast(t('It will be sent {when}.', { when: when(when_) })) }).then(() => { waits.current = false }) }
+	const later = (when_: number) => { if (waits.current) return; waits.current = true; void attempt(async () => { await conn.act('POST', '/later', { body: text.trim(), at: when_, thread, replyTo: reply?.id ?? 0 }); setText(''); setReply?.(null); setPop(''); toast(t('It will be sent {when}.', { when: when(when_) })) }).then(() => { waits.current = false }) }
 	const waiting = (s.me.later ?? []).filter((l) => l.thread === thread)
 	return <><form onSubmit={(e) => { e.preventDefault(); send() }}>
 		{last && !some && pop !== 'voice' && !s.messages.some((m) => m.id === last.id && m.deleted) && <div class="undo" role="status"><span>{t('Sent')}</span><button type="button" onClick={undo}><Icon name="again" />{t('Take it back')}</button></div>}
@@ -402,7 +406,7 @@ function useHand(on: boolean, hold: () => void, side?: () => void) {
 	}
 }
 
-interface RowProps { m: Message, first: boolean, conn: RoomConn, s: State, names: string[], quote?: Message | null, jump: (id: number) => void, answer?: (m: Message) => void, open?: (m: Message) => void, edit: (m: Message) => void, seen?: { id: string, name: string }[], changed: () => void, inThread?: boolean, today?: string, album?: Message[], picked?: boolean, pick?: (m: Message) => void }
+interface RowProps { m: Message, first: boolean, conn: RoomConn, s: State, names: string[], quote?: Message['re'] | null, jump: (id: number) => void, answer?: (m: Message) => void, open?: (m: Message) => void, edit: (m: Message) => void, seen?: { id: string, name: string }[], changed: () => void, inThread?: boolean, today?: string, album?: Message[], picked?: boolean, pick?: (m: Message) => void }
 const Row = memo(function Row({ m, first, conn, s, names, quote, jump, answer, open, edit, seen, changed, inThread, album, picked, pick }: RowProps) {
 	const mine = m.actor === s.me.id, sending = m.id < 0, star = !!s.me.stars?.includes(m.id), bell = s.me.recalls?.[m.id] ?? 0
 	const [pop, setPop] = useState<'' | 'more' | 'emoji' | 'forward' | 'remind' | 'sheet'>(''), [other, setOther] = useState('')
@@ -474,8 +478,8 @@ function Thread({ root, conn, s, names, close }: { root: Message, conn: RoomConn
 	const [all, setAll] = useState<{ root: Message, messages: Message[] } | null>(null), [edit, setEdit] = useState<Message | null>(null)
 	const log = useRef<HTMLDivElement>(null), stick = useRef(true)
 	const news = s.messages.filter((m) => m.thread === root.id), last = news[news.length - 1]?.id ?? 0
-	const load = () => conn.api('GET', `/messages?thread=${root.id}`).then(setAll).catch(() => {})
-	useEffect(() => { load() }, [root.id, s.room.rev, last])
+	const turn = useRef(0), load = () => { const n = ++turn.current; return conn.api('GET', `/messages?thread=${root.id}`).then((x) => { if (n === turn.current) setAll(x) }).catch(() => {}) }
+	useCalm(load, [root.id, last], s.room.rev)
 	const list = useMemo(() => { const known = new Set(all?.messages.map((m) => m.id)); return [...(all?.messages ?? []), ...news.filter((m) => !known.has(m.id)), ...conn.pending.filter((m) => m.thread === root.id)].filter((m) => !gone(m)) }, [all, last, conn.pending])
 	useLayoutEffect(() => { const l = log.current; if (l && stick.current) l.scrollTop = l.scrollHeight }, [list.length])
 	useEffect(() => { const l = log.current!, o = new ResizeObserver(() => { if (stick.current) l.scrollTop = l.scrollHeight }); o.observe(l); for (const c of l.children) o.observe(c); return () => o.disconnect() }, [list.length])
@@ -577,7 +581,7 @@ export function Chat({ conn, s, top }: { conn: RoomConn, s: State, top?: Compone
 			if (rest.has(m.id)) return <Fragment key={key}>{head}</Fragment>
 			const album = lead.get(m.id), first = newDay || m.id === fresh || m.actor !== lastWho || m.at - lastAt > 420
 			lastWho = m.actor; lastAt = m.at
-			return <Fragment key={key}>{head}<Row album={album} today={today} m={m} first={first} conn={conn} s={s} names={names} quote={m.replyTo ? byId.get(m.replyTo) : null} jump={(id) => run.current.jump(id)} answer={setReply} open={setThread} edit={setEdit} picked={picked ? picked.includes(m.id) : undefined} pick={conn.member ? choose.current : undefined} seen={album ? album.flatMap((x) => seen[x.id] ?? []) : seen[m.id]} changed={still_} /></Fragment>
+			return <Fragment key={key}>{head}<Row album={album} today={today} m={m} first={first} conn={conn} s={s} names={names} quote={m.replyTo ? byId.get(m.replyTo) ?? m.re : null} jump={(id) => run.current.jump(id)} answer={setReply} open={setThread} edit={setEdit} picked={picked ? picked.includes(m.id) : undefined} pick={conn.member ? choose.current : undefined} seen={album ? album.flatMap((x) => seen[x.id] ?? []) : seen[m.id]} changed={still_} /></Fragment>
 		})
 	}, [all, from, picked, names, fresh, count, missed, seen, s.members, s.me.stars, JSON.stringify(s.me.recalls), s.speech.ai, today])
 	return <div class={'rtv-chat' + (drag ? ' drag' : '') + (thread ? ' two' : '') + (back ? ' wall' : '') + (picked ? ' picking' : '')} onDragOver={(e) => { if (conn.member && e.dataTransfer?.types.includes('Files')) { e.preventDefault(); setDrag(true) } }} onDragLeave={() => setDrag(false)} onDrop={(e) => { setDrag(false); if (!e.dataTransfer?.types.includes('Files')) return; e.preventDefault(); take.current(e.dataTransfer.files) }}>

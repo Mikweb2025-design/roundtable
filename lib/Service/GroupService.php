@@ -8,6 +8,7 @@ declare(strict_types=1);
 namespace OCA\RoundTable\Service;
 
 use OCA\RoundTable\Exception\Refused;
+use Psr\Log\LoggerInterface;
 
 /**
  * Splits a running call into groups and brings them back together. The media server only lets a browser
@@ -19,7 +20,21 @@ class GroupService {
 	public function __construct(
 		private Db $db,
 		private RoomService $rooms,
+		private MediaService $media,
+		private LoggerInterface $logger,
 	) {
+	}
+
+	/** Whoever goes to another table hears nothing more of the one they left, even if their browser would like to. */
+	private function cut(array $room, int $from, array $sids): void {
+		if (!$sids) {
+			return;
+		}
+		try {
+			$this->media->parted($this->media->place($room['token'], $from), ...array_values($sids));
+		} catch (\Exception $e) {
+			$this->logger->warning('Round Table: the media server did not let somebody go to a group', ['app' => 'roundtable', 'exception' => $e]);
+		}
 	}
 
 	/** @return array{n:int,ends:int,task:string,free:bool,who:array<string,int>,res:array<string,array{body:string,name:string}>,help:list<int>}|null */
@@ -79,6 +94,7 @@ class GroupService {
 				$this->db->update('rtv_sessions', ['grp' => $g['who'][$s['actor']] ?? 0], ['id' => $s['id']]);
 			}
 		});
+		$this->cut($room, 0, array_column(array_filter($here, fn ($s) => ($g['who'][$s['actor']] ?? 0) > 0), 'sid'));
 		$this->rooms->system($room, $actor, 'groups_on', ['n' => $n]);
 		$this->db->bump($room['id']);
 	}
@@ -97,7 +113,11 @@ class GroupService {
 			}
 			return $g;
 		});
+		$moved = array_filter($this->db->all('rtv_sessions', ['room_id' => $room['id'], 'actor' => $s['actor'], 'in_call' => 1]), fn ($x) => $x['grp'] !== $to);
 		$this->db->update('rtv_sessions', ['grp' => $to], ['room_id' => $room['id'], 'actor' => $s['actor']]);
+		foreach (array_unique(array_column($moved, 'grp')) as $from) {
+			$this->cut($room, $from, array_column(array_filter($moved, fn ($x) => $x['grp'] === $from), 'sid'));
+		}
 		// The groups were closed in this very moment: nobody stays behind in one that is gone.
 		if ($this->read($this->db->one('rtv_calls', ['id' => $call['id']])) === null) {
 			$this->db->update('rtv_sessions', ['grp' => 0], ['room_id' => $room['id']]);

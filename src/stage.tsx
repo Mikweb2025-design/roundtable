@@ -35,6 +35,8 @@ import { columns, constellation, forecast, freeToGo, missed, wall } from './logi
 import { backName, Looks } from './looks'
 import { dress, dresser, loadLook, saveLook, type Look } from './media/look'
 import { join as joinIn, sounding } from './media/devices'
+import { lift, near, useVoice, type Voice } from './media/near'
+import { Near, nearMark } from './near'
 import { audio, capture, ears, speaker, loadPrefs, meter, placed, savePrefs, type Call, start } from './media/call'
 import { clock, n, t, time } from './nc'
 import type { RoomConn } from './room'
@@ -51,28 +53,30 @@ export const REACT = ['👏', '👍', '❤️', '😂', '🎉', '😮', '🙏']
 /** What only a livestream needs comes with the first one. */
 const OfCast = ({ of, ...p }: { of: keyof typeof import('./cast'), [k: string]: any }) => <Later get={() => import('./cast').then((c) => c[of])} {...p} />
 
-export function Media({ stream, muted, pan, audioOnly, mirror, hidden }: { stream: MediaStream | null, muted?: boolean, pan?: number, audioOnly?: boolean, mirror?: boolean, hidden?: boolean }) {
+export function Media({ stream, muted, pan, voice, audioOnly, mirror, hidden }: { stream: MediaStream | null, muted?: boolean, pan?: number, voice?: Voice, audioOnly?: boolean, mirror?: boolean, hidden?: boolean }) {
 	const v = useRef<HTMLVideoElement>(null)
 	const tracks = stream?.getTracks().map((x) => x.id).join() ?? ''
 	useEffect(() => { const el = v.current!; el.srcObject = stream; joinIn(el); if (stream) start(el, () => toast(t('Tap anywhere to hear the others.'))) }, [stream, tracks])
 	useEffect(() => fit(v.current!), [])
-	const chain = useRef<{ p: StereoPannerNode, s: MediaStreamAudioSourceNode } | null>(null)
-	const spatial = pan !== undefined && !muted && placed()
+	const chain = useRef<{ p: StereoPannerNode, up: ReturnType<typeof lift> | null } | null>(null), own = !!voice?.on, gain = voice?.gain ?? 1, from = voice?.pan ?? pan ?? 0
+	const spatial = (pan !== undefined || own) && !muted && placed(), sound = stream?.getAudioTracks()[0] // the track itself: a media server may give a new one the old name
 	useEffect(() => {
-		const a = stream?.getAudioTracks()[0]
-		if (!spatial || !a) return
-		const c = audio(), s = c.createMediaStreamSource(new MediaStream([a])), p = c.createStereoPanner()
-		s.connect(p).connect(speaker()); chain.current = { p, s }
-		return () => { s.disconnect(); p.disconnect(); chain.current = null }
-	}, [spatial, tracks])
-	useEffect(() => { chain.current?.p.pan.setTargetAtTime(pan ?? 0, audio().currentTime, 0.2) }, [pan, tracks])
-	return <video ref={v} data-placed={spatial || undefined} autoplay playsInline muted={muted || spatial} class={mirror ? 'mirror' : ''} hidden={hidden || audioOnly} />
+		const a = sound; if (!spatial || !a) return
+		const c = audio(), s = c.createMediaStreamSource(new MediaStream([a])), p = c.createStereoPanner(), up = own ? lift(c, gain) : null
+		p.pan.value = from; if (up) { s.connect(up.in); up.out.connect(p) } else s.connect(p)
+		p.connect(speaker()); chain.current = { p, up }
+		return () => { s.disconnect(); up?.free(); p.disconnect(); chain.current = null }
+	}, [spatial, own, sound])
+	const was = useRef(false); useEffect(() => { const el = v.current!; if (was.current && !spatial && !muted) { joinIn(el); if (stream) start(el, () => {}) } was.current = spatial }, [spatial])
+	useEffect(() => { chain.current?.up?.set(gain) }, [gain, sound])
+	useEffect(() => { chain.current?.p.pan.setTargetAtTime(from, audio().currentTime, 0.08) }, [from, sound])
+	return <video ref={v} data-placed={spatial || undefined} autoplay playsInline muted={muted || spatial || gain === 0} class={mirror ? 'mirror' : ''} hidden={hidden || audioOnly} />
 }
 
 /** The voice of the one who whispers to me, beside everything else. */
 function Ear({ stream }: { stream: MediaStream }) {
 	const a = useRef<HTMLAudioElement>(null), tracks = stream.getTracks().map((x) => x.id).join()
-	useEffect(() => { const el = a.current!; el.srcObject = stream; el.play().catch(() => {}) }, [stream, tracks])
+	useEffect(() => { const el = a.current!, go = () => { if (!document.hidden) el.play().catch(() => {}) }; el.srcObject = stream; go(); document.addEventListener('visibilitychange', go); return () => document.removeEventListener('visibilitychange', go) }, [stream, tracks])
 	return <audio ref={a} autoplay />
 }
 
@@ -93,6 +97,7 @@ export function Tile({ s, call, me, pan, style, big }: { s: Session, call: Call,
 	const r = call.transport?.remotes.get(s.sid)
 	const [own, setOwn] = useState<MediaStream | null>(null)
 	useEffect(() => { if (me) setOwn(call.cam ? new MediaStream([call.cam]) : null) }, [me, call.cam])
+	const voice = useVoice(me || call.seat ? '' : s.actor), mark = voice ? nearMark(voice.own) : ''
 	const cam = me ? !!call.cam?.enabled : !!s.cam
 	const mic = me ? !!call.mic?.enabled : !!s.mic
 	const fly = call.flyers.filter((f) => f.sid === s.sid)
@@ -109,11 +114,11 @@ export function Tile({ s, call, me, pan, style, big }: { s: Session, call: Call,
 	}, [me, cam, s.sid, call])
 	return <div ref={box} class={`rtv-tile${call.speaking === s.sid ? ' speaks' : ''}${big ? ' big' : ''}`} data-tile="cam" data-name={s.name} data-voice={s.sid} style={style}>
 		{call.speaking === s.sid && <i class="ring"><i /></i>}
-		<Media stream={me ? own : r?.cam ?? null} muted={me} pan={me ? undefined : pan} mirror={me} hidden={!cam} />
+		<Media stream={me ? own : r?.cam ?? null} muted={me} pan={me ? undefined : pan} voice={voice} mirror={me} hidden={!cam} />
 		{!cam && <Avatar id={s.actor} name={s.name} size={big ? 150 : 92} />}
 		{call.away.has(s.sid) && cam && <span class="link aw">{me ? t('The others see that you are away') : t('Back in a moment')}</span>}
 		{!me && !r?.ready && <span class="link">{r?.failed ? t('Connecting again …') : t('Connecting …')}</span>}
-		<span class="nm">{!mic && <Icon name="mic" off />}{me ? t('You') : s.name}</span>
+		<span class="nm">{!mic && <Icon name="mic" off />}{me ? t('You') : s.name}{mark && !call.seat && <button class={'nr ' + mark} title={t('You changed how loud {name} is for you', { name: s.name })} aria-label={mark === 'off' ? t('You do not hear {name}', { name: s.name }) : t('You changed how loud {name} is for you', { name: s.name })} onClick={(e) => { e.stopPropagation(); dispatchEvent(new Event('rtv-near')) }} onDblClick={(e) => e.stopPropagation()}><Icon name="ear" off={mark === 'off'} /></button>}</span>
 		{(s.hand ?? 0) > 0 && <span class="hd"><Icon name="hand" />{s.queue > 0 && s.queue}</span>}
 		{call.whisperers.has(s.sid) && <span class="wh"><Icon name="whisper" />{t('whispers')}</span>}
 		{!me && !call.whisper && !call.seat && r?.ready && <button class="wb" aria-label={t('Whisper to {name}', { name: s.name })} title={t('Whisper to {name}', { name: s.name })} onClick={(e) => { e.stopPropagation(); call.startWhisper(s.sid) }} onDblClick={(e) => e.stopPropagation()}><Icon name="whisper" /></button>}
@@ -341,15 +346,15 @@ export function Stage({ call, conn, s, mini, expand, leave }: { call: Call, conn
 		if (document.querySelector('dialog[open]')) return // whoever reads or writes in a window means that window
 		if (e.repeat) { if (e.code === 'Space') e.preventDefault(); return }
 		const k = e.key.toLowerCase()
-		if (e.code === 'Space' && el.tagName !== 'BUTTON') { e.preventDefault(); if (!mic) { call.pushTalk = true; call.setMic(true) } }
-		const act: Record<string, () => void> = { m: () => call.setMic(!mic), v: () => call.setCam(!cam), h: () => call.hand(!conn.live.hand), d: () => setKind('decision'), t: () => setKind('task'), q: () => setKind('question'), n: () => setKind('note'), c: side, b: () => setPanel(panel === 'look' ? '' : 'look'), r: () => setAgain(!again), ...(conn.member ? { o: () => merlin.open() } : {}) }
+		if (e.code === 'Space' && !el.closest('button, summary, a, [role=slider], [role=radio], [role=tab], [role=switch]')) { e.preventDefault(); if (!mic) { call.pushTalk = true; call.setMic(true) } }
+		const act: Record<string, () => void> = { m: () => call.setMic(!mic), v: () => call.setCam(!cam), h: () => call.hand(!conn.live.hand), d: () => setKind('decision'), t: () => setKind('task'), q: () => setKind('question'), n: () => setKind('note'), c: side, b: () => setPanel(panel === 'look' ? '' : 'look'), r: () => setAgain(!again), l: () => setVoices(!voices && all.length > 1), ...(conn.member ? { o: () => merlin.open() } : {}) }
 		if (act[k]) { e.preventDefault(); act[k]() }
 	}
 	useEffect(() => { const f = (e: KeyboardEvent) => keys.current(e); const gone = () => hushed.current(), hid = () => { if (document.hidden) gone() }; document.addEventListener('keydown', f); document.addEventListener('keyup', f); addEventListener('blur', gone); document.addEventListener('visibilitychange', hid); return () => { gone(); document.removeEventListener('keydown', f); document.removeEventListener('keyup', f); removeEventListener('blur', gone); document.removeEventListener('visibilitychange', hid) } }, [])
 
 	useEffect(() => { const f = () => { if (!document.hidden) call.wakeCam() }; document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f) }, [call])
 	const talked = useRef({ at: 0, sids: '', v: [] as number[] })
-	const main = screens.length ? null : all.find((x) => x.sid === (pin || call.speaking)) ?? all[1] ?? all[0]
+	const main = screens.length ? null : all.find((x) => x.sid === pin) ?? all.find((x) => x.sid === call.speaking && x.sid !== conn.sid) ?? all[1] ?? all[0]
 	const own3 = all.findIndex((x) => x.sid === conn.sid), round3 = useMemo(() => (layout === 'table' && !mini ? round(all.length, own3, box.w, box.h) : null), [layout, mini, all.length, own3, box.w, box.h])
 	const mode = mini ? 'mini' : screens.length || board.open ? 'share' : all.length === 1 && layout !== 'table' && layout !== 'wall' && layout !== 'stars' ? 'grid' : layout === 'table' && !round3 ? 'grid' : layout
 	// Held upright, a phone gives one or two people all the room there is.
@@ -386,7 +391,7 @@ export function Stage({ call, conn, s, mini, expand, leave }: { call: Call, conn
 		spots.current = next
 	}, [mode, all.map((x) => x.sid).join(), panel, mini, box.w, box.h, main?.sid])
 	const free = freeToGo(s.points, s.me.id)
-	const problem: Record<string, string> = { mic: t('No access to the microphone.'), cam: t('No access to the camera.'), look: t('This browser can not change the background. Your room stays hidden until you choose “My room”.'), whisperEnd: t('The whisper is over. Your microphone is off, press M to speak to everyone.'), busy: t('This person is whispering with somebody else.'), muted: t('A moderator muted you. Press M to speak again.'), rec: t('The recording could not be saved.'), recFull: t('There is not enough space in your files for a recording.'), front: t('This browser can not cut you out of the picture.'), link: t('The connection to the group failed. Leave and join again.') }
+	const problem: Record<string, string> = { mic: t('No access to the microphone.'), cam: t('No access to the camera.'), screen: t('Your screen did not reach the others and is no longer shared. Try again.'), look: t('This browser can not change the background. Your room stays hidden until you choose “My room”.'), whisperEnd: t('The whisper is over. Your microphone is off, press M to speak to everyone.'), busy: t('This person is whispering with somebody else.'), muted: t('A moderator muted you. Press M to speak again.'), rec: t('The recording could not be saved.'), recFull: t('There is not enough space in your files for a recording.'), front: t('This browser can not cut you out of the picture.'), link: t('The connection to the group failed. Leave and join again.') }
 	const writing = !!s.call?.transcript && !group
 	const [told, setTold] = useState(0), [caps, setCaps] = useState(true)
 	// A sentence is shown when it arrives, however long the writing took, and stays as long as reading it takes.
@@ -421,6 +426,8 @@ export function Stage({ call, conn, s, mini, expand, leave }: { call: Call, conn
 		: latest?.lang && latest.lang === tongue.read ? t('This is already your language, so there is nothing to translate. Choose another one below “into”.')
 		: interpreter.on && lone ? t('You are alone: you hear your own words translated.') : ''
 	const moments = s.moments.filter((m) => m.callId === s.call?.id)
+	const [voices, setVoices] = useState(false)
+	useEffect(() => { const f = () => setVoices(true); addEventListener('rtv-near', f); return () => removeEventListener('rtv-near', f) }, [call])
 	const [map, setMap] = useState(false), [mapFrom, setMapFrom] = useState(''), [joustAsk, setJoustAsk] = useState(false), [knightAsk, setKnightAsk] = useState(false), [mirrorAsk, setMirrorAsk] = useState(false), [dig, setDig] = useState(false), [wellOn, setWellOn] = useState(0), [awayM, setAwayM] = useState(0), [toldQ, setToldQ] = useState(0), [awayQ, setAwayQ] = useState(false), [awayK, setAwayK] = useState(0), [awayJ, setAwayJ] = useState(0), [awayS, setAwayS] = useState(0), names = useRef(all); names.current = all
 	useEffect(() => call.on('rm', (from) => { const x = names.current.find((p) => p.sid === from); if (x) setMapFrom(x.name) }), [call])
 	useEffect(() => { if (!s.call?.quests) setAwayQ(false) }, [!s.call?.quests])
@@ -507,9 +514,10 @@ export function Stage({ call, conn, s, mini, expand, leave }: { call: Call, conn
 			{kind && <div class="rtv-mark"><button class="rtv-ib x" aria-label={t('Close')} onClick={() => setKind('')}><Icon name="x" /></button><Marker conn={conn} s={s} kind={kind} setKind={setKind} /></div>}
 			{faces && <div class="rtv-faces"><div class="em">{REACT.map((e) => <button key={e} onClick={() => call.react(e)}>{e}</button>)}</div>{all.length > 2 && <PulseAsk p={pulse} done={() => setFaces(false)} />}</div>}
 			{views && <Views views={VIEWS()} at={layout} pick={setLayout} world={world} setWorld={(w) => { setWorld(w); saveWorld(w) }} worldName={worldName} close={() => setViews(false)} also={[
-				{ icon: 'focus', label: t('Full screen'), hint: '', run: () => { document.fullscreenElement ? document.exitFullscreen() : stage.current?.requestFullscreen().catch(() => {}) } },
+				...(document.fullscreenEnabled ? [{ icon: 'focus', label: t('Full screen'), hint: '', run: () => { document.fullscreenElement ? document.exitFullscreen() : stage.current?.requestFullscreen().catch(() => {}) } }] : []),
 				canFloat() && { icon: 'float', label: t('Small window above everything'), hint: '', run: () => float.open() },
 				{ icon: 'small', label: t('Make it small'), hint: '', run: expand }]} />}
+			{voices && <Near all={all} call={call} close={() => { setVoices(false); stage.current?.querySelector<HTMLElement>('footer [data-opens]')?.focus({ preventScroll: true }) }} />}
 			{rune && <Rune conn={conn} ask={rune} close={() => setRune(null)} />}
 			{bridge && <Later get={() => import('./babel').then((b) => b.Babel)} call={call} conn={conn} s={s} voice={interpreter} pair={bridge} setPair={setBridge} close={closeBridge} facing={facing} setFacing={setFacing} />}
 			{more && <Tools tab={tab} setTab={setTab} close={() => setMore(false)} pages={{
@@ -531,6 +539,7 @@ export function Stage({ call, conn, s, mini, expand, leave }: { call: Call, conn
 					{ icon: 'look', label: t('Background and filters'), hint: t('Another place, better light, a filter. Key B.'), run: () => setPanel('look') },
 					!group && (writing || (conn.member && s.speech.can)) && { icon: 'lang', label: t('Captions and translation'), hint: t('To read only, or read aloud to you as well.'), run: () => { setCaps(true); if (panel === 'said') setPanel(''); if (!writing) turn(true) } },
 					!group && !cast && (writing || (conn.member && s.speech.can)) && canTranslate(s.speech) && { icon: 'bridge', label: t('Bridge of languages'), hint: t('Two people, two languages, one phone between you.'), run: openBridge },
+					all.length > 1 && { icon: 'ear', label: t('Voices around you'), hint: t('Hear one person louder and another one quieter, or from another side. Only for you. Key L.'), run: () => setVoices(true) },
 					{ icon: 'again', label: t('What was that?'), hint: t('You missed something? Hear what was just said once more, only for you. Key R.'), run: () => setAgain(true) },
 					!!s.speech.ai && conn.member && { icon: 'spark', label: t('Ask the AI'), hint: t('What did I miss, what was agreed, who said what.'), run: () => setPanel('said') },
 					conn.member && { icon: 'orb', label: t('Ask Merlin'), hint: t('What was decided in earlier meetings.'), run: () => merlin.open() },

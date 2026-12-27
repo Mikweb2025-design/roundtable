@@ -35,6 +35,7 @@ class PushService {
 		private IURLGenerator $urls,
 		private LoggerInterface $log,
 		private \OCP\IUserManager $users,
+		private BannerService $banners,
 	) {
 	}
 
@@ -97,6 +98,10 @@ class PushService {
 			register_shutdown_function(function (): void {
 				if (function_exists('fastcgi_finish_request')) {
 					fastcgi_finish_request();
+				} else { // Apache with its own PHP: at least the answer goes out first
+					while (ob_get_level() > 0 && @ob_end_flush()) {
+					}
+					flush();
 				}
 				$this->flush();
 			});
@@ -109,7 +114,7 @@ class PushService {
 		$this->queue = [];
 		$until = microtime(true) + 20;
 		foreach ($queue as [$uid, $what]) {
-			if (!$this->users->get($uid)?->isEnabled()) {
+			if (!$this->users->get($uid)?->isEnabled() || $this->banners->quiet($uid)) {
 				continue;
 			}
 			// The number on the icon of the installed app: conversations with something new in them.

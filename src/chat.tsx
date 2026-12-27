@@ -15,9 +15,14 @@ import { Avatar, Icon, Later, Modal, attempt, toast, useBack } from './ui'
 const side = () => import('./chatside')
 export const short = (s: number) => { const d = Date.now() / 1000 - s; return new Date(s * 1000).toDateString() === new Date().toDateString() ? time(s) : d < 6 * 86400 ? day(s).slice(0, 2) : new Date(s * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'numeric' }) }
 const Dot = ({ p }: { p: Presence | null }) => (p && p.s !== 'offline' && p.s !== 'invisible' ? <i class={'pres ' + p.s} title={{ online: t('Online'), away: t('Away'), dnd: t('Do not disturb'), busy: t('Busy') }[p.s] ?? ''} /> : null)
+/** Today the hour, otherwise the day. */
+const until = (s: number) => (new Date(s * 1000).toDateString() === new Date().toDateString() ? time(s) : day(s))
+const word = (p: Presence | null) => (!p || p.s === 'offline' ? '' : { online: t('Online'), away: t('Away'), dnd: t('Do not disturb'), busy: t('Busy'), invisible: t('Invisible') }[p.s] ?? '')
+/** What stands on somebody's banner, in one line. */
+const flag = (p: Presence | null) => (p?.icon || p?.text ? `${p.icon} ${p.text}`.trim() : '')
 export const title = (c: { self: boolean, name: string }) => (c.self ? t('Notes to myself') : c.name)
 export function Face({ c, size = 44 }: { c: Talk, size?: number }) {
-	return <span class="face">{c.kind === 'direct' ? <Avatar id={c.with || boot().uid || ''} name={c.name} size={size} /> : <Token pic={portrait(c.token, c.picture)} points={[]} hue={c.hue} live={c.live} size={size} />}<Dot p={c.status} /></span>
+	return <span class={'face' + (c.status?.hue ? ` dyed h${c.status.hue - 1}` : '')}>{c.kind === 'direct' ? <Avatar id={c.with || boot().uid || ''} name={c.name} size={size} /> : <Token pic={portrait(c.token, c.picture)} points={[]} hue={c.hue} live={c.live} size={size} />}<Dot p={c.status} /></span>
 }
 
 function line(c: Talk, active: string) {
@@ -40,15 +45,17 @@ function Results({ what, q, open }: { what: 'mentions' | 'stars' | 'search' | 'a
 
 /** Fetched while nothing else is to do, so that a touch finds them there. */
 const soon = () => { const i = window.setTimeout(() => { side().catch(() => {}) }, 3500); return () => clearTimeout(i) }
-const List = memo(function List({ chats, asks, active, open, tables }: { asks: number, today: string, chats: Talk[] | null, active: string, open: (t: string, id?: number | string) => void, tables: () => void }) {
-	const [q, setQ] = useState(''), [f, setF] = useState<Filter>(''), [fresh, setFresh] = useState<'' | 'any' | 'group'>(''), [menu, setMenu] = useState(''), [leave, setLeave] = useState<Talk | null>(null), [into, setInto] = useState<Talk | null>(null), [shut, setShut] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem('roundtable.shut') ?? '[]') } catch { return [] } }), [face, setFace] = useState(''), hold = useRef(0), held = useRef(false), [people, setPeople] = useState<Person[]>([]), rest = useRef(0)
+const List = memo(function List({ chats, asks, me, active, open, tables }: { asks: number, me: Presence | null, today: string, chats: Talk[] | null, active: string, open: (t: string, id?: number | string) => void, tables: () => void }) {
+	const [q, setQ] = useState(''), [f, setF] = useState<Filter>(''), [fresh, setFresh] = useState<'' | 'any' | 'group'>(''), [menu, setMenu] = useState(''), [leave, setLeave] = useState<Talk | null>(null), [into, setInto] = useState<Talk | null>(null), [shut, setShut] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem('roundtable.shut') ?? '[]') } catch { return [] } }), [face, setFace] = useState(''), [banner, setBanner] = useState(false), [fresh_, setMine] = useState<Presence | null>(null), hold = useRef(0), held = useRef(false), [people, setPeople] = useState<Person[]>([]), rest = useRef(0)
 	useEffect(() => { if (q.trim().length < 2) { setPeople([]); return } const i = setTimeout(() => api<Person[]>('GET', '/people?q=' + encodeURIComponent(q)).then((l) => setPeople(l.filter((p) => !p.group))).catch(() => {}), 200); return () => clearTimeout(i) }, [q])
 	useEffect(soon, [])
 	const s = q.trim().toLowerCase(), all = (chats ?? []).filter((c) => (!s || title(c).toLowerCase().includes(s)) && (f !== 'unread' || c.unread > 0 || c.token === active))
 	const strangers = people.filter((p) => !chats?.some((c) => c.with === p.id))
 	const change = (c: Talk, b: object) => attempt(async () => { await api('PUT', `/r/${c.token}/mine`, b); dispatchEvent(new Event('rtv-chats')) })
+	useEffect(() => setMine(null), [me])
+	const now = fresh_ ?? me
 	const row = (c: Talk) => <li key={c.token} class={menu === c.token ? 'open' : ''} onContextMenu={(e) => { e.preventDefault(); setMenu(c.token) }}
-		onTouchStart={() => { held.current = false; clearTimeout(hold.current); hold.current = window.setTimeout(() => { held.current = true; navigator.vibrate?.(12); setMenu(c.token) }, 480) }} onTouchMove={() => clearTimeout(hold.current)} onTouchEnd={(e) => { clearTimeout(hold.current); if (held.current && !(e.target as Element).closest('.rtv-menu')) e.preventDefault(); held.current = false }} onTouchCancel={() => clearTimeout(hold.current)}><button class={(c.token === active ? 'on' : '') + (c.unread ? ' new' : '')} aria-current={c.token === active} onPointerEnter={(e) => { if (e.pointerType !== 'mouse') return; clearTimeout(rest.current); rest.current = window.setTimeout(() => peek(c.token), 60) }} onPointerLeave={() => clearTimeout(rest.current)} onClick={() => { setQ(''); open(c.token) }}><Face c={c} /><span><b>{title(c)}{c.status?.icon && <i class="st">{c.status.icon}</i>}</b><small>{line(c, active)}</small></span>
+		onTouchStart={() => { held.current = false; clearTimeout(hold.current); hold.current = window.setTimeout(() => { held.current = true; navigator.vibrate?.(12); setMenu(c.token) }, 480) }} onTouchMove={() => clearTimeout(hold.current)} onTouchEnd={(e) => { clearTimeout(hold.current); if (held.current && !(e.target as Element).closest('.rtv-menu')) e.preventDefault(); held.current = false }} onTouchCancel={() => clearTimeout(hold.current)}><button class={(c.token === active ? 'on' : '') + (c.unread ? ' new' : '')} aria-current={c.token === active} onPointerEnter={(e) => { if (e.pointerType !== 'mouse') return; clearTimeout(rest.current); rest.current = window.setTimeout(() => peek(c.token), 60) }} onPointerLeave={() => clearTimeout(rest.current)} onClick={() => { setQ(''); open(c.token) }}><Face c={c} /><span><b>{title(c)}{c.status?.icon && <i class="st" title={flag(c.status) + (c.status.till ? ' · ' + t('until {when}', { when: until(c.status.till) }) : '')}>{c.status.icon}</i>}</b><small>{line(c, active)}</small></span>
 		<span class="side"><time>{short(c.at)}</time>{c.live ? <em class="live">{t('Live')}</em> : c.unread > 0 ? <em class={c.notify === 'none' ? 'quiet' : ''}>{c.unread > 99 ? '99+' : c.unread}</em> : c.notify === 'none' && <Icon name="mute" />}</span></button>
 		<button class="dots" aria-label={t('More about {name}', { name: title(c) })} aria-expanded={menu === c.token} onClick={() => setMenu(menu === c.token ? '' : c.token)}><Icon name="more" /></button>
 		{menu === c.token && <Menu close={() => setMenu('')} acts={[
@@ -63,7 +70,7 @@ const List = memo(function List({ chats, asks, active, open, tables }: { asks: n
 	const fold = (x: string) => setShut((l) => { const n = l.includes(x) ? l.filter((y) => y !== x) : [...l, x]; try { localStorage.setItem('roundtable.shut', JSON.stringify(n)) } catch { /* private window */ } return n })
 	const pick = (x: Filter) => setF(f === x ? '' : x)
 	return <nav class="rtv-list" aria-label={t('Conversations')}>
-		<header><h1>{t('Chat')}</h1><button class="rtv-ib" aria-label={t('To the tables')} title={t('To the tables')} onClick={tables}><Icon name="table" /></button><button class="rtv-ib go" aria-label={t('New conversation')} title={t('New conversation')} onClick={() => setFresh('any')}><Icon name="plus" /></button></header>
+		<header>{chats && !now ? <h1>{t('Chat')}</h1> : <button class={'self' + (now?.hue ? ` dyed h${now.hue - 1}` : '')} aria-label={t('Your status: {what}', { what: flag(now) || word(now) || t('Online') })} title={t('Your status')} onClick={() => setBanner(true)}><span class="face"><Avatar id={boot().uid ?? ''} name={boot().name ?? ''} size={42} /><i class={'pres ' + (now?.s ?? 'online')} /></span><span><h1>{t('Chat')}</h1><small>{flag(now) || (now && now.s !== 'online' && word(now)) || t('Set a status')}</small></span></button>}<button class="rtv-ib" aria-label={t('To the tables')} title={t('To the tables')} onClick={tables}><Icon name="table" /></button><button class="rtv-ib go" aria-label={t('New conversation')} title={t('New conversation')} onClick={() => setFresh('any')}><Icon name="plus" /></button></header>
 		<label class="find"><Icon name="search" /><input type="search" value={q} placeholder={t('People, groups, messages')} aria-label={t('People, groups, messages')} onInput={(e) => setQ(e.currentTarget.value)} /></label>
 		<div class="flt">{([['asks', 'question', t('To answer')], ['unread', 'mail', t('Unread')], ['mentions', 'at', t('Mentions')], ['stars', 'star', t('Starred')]] as [Filter, string, string][]).map(([k, i, l]) => <button key={k} aria-pressed={f === k} onClick={() => pick(k)}><Icon name={i} />{l}{k === 'asks' && asks > 0 && <em>{asks}</em>}</button>)}</div>
 		<div class="scroll">
@@ -78,12 +85,13 @@ const List = memo(function List({ chats, asks, active, open, tables }: { asks: n
 				{!s && !all.length && <p class="none">{f ? t('You have read everything.') : t('No conversations yet. Press + and write to somebody.')}</p>}</>}
 		</div>
 		<InstallBar />
+		{banner && <Later get={() => import('./banner').then((x) => x.Banner)} close={() => setBanner(false)} done={setMine} />}
 		{fresh && <Later get={() => side().then((x) => x.Group)} group={fresh === 'group'} close={() => setFresh('')} open={open} />}
 		{chats?.filter((c) => c.token === face).map((c) => <Modal key={face} title={title(c)} onClose={() => setFace('')}><Later get={() => side().then((x) => x.RoomPortrait)} token={c.token} mark={c.picture} fresh={async () => {}} /></Modal>)}
 		{into && <Later get={() => import('./chatplus').then((x) => x.Folder)} c={into} chats={chats ?? []} close={() => setInto(null)} />}
 		{leave && <Later get={() => side().then((x) => x.Leave)} token={leave.token} name={title(leave)} me={boot().uid ?? ''} close={() => setLeave(null)} left={() => { keep(leave.token, null); if (leave.token === active) dispatchEvent(new Event('rtv-left')); dispatchEvent(new Event('rtv-chats')) }} />}
 	</nav>
-}, (a, b) => a.chats === b.chats && a.asks === b.asks && a.active === b.active && a.today === b.today)
+}, (a, b) => a.chats === b.chats && a.asks === b.asks && JSON.stringify(a.me) === JSON.stringify(b.me) && a.active === b.active && a.today === b.today)
 
 setTimeout(() => { if (boot().uid) sweepShelf() }, 4000)
 
@@ -109,17 +117,17 @@ function Handed({ chats, open }: { chats: Talk[] | null, open: (t: string) => vo
 }
 
 /** Google Chat in the house of the round table: everybody one writes with on the left, the conversation beside it. */
-export function ChatView({ chats, asks, token, conn, s, fail, open, tables, join, inCall, reload }: { chats: Talk[] | null, asks: number, token: string, conn: RoomConn | null, s: State | null, fail: string, open: (t: string, id?: number | string) => void, tables: () => void, join: () => void, inCall: boolean, reload: () => void }) {
+export function ChatView({ chats, asks, me, token, conn, s, fail, open, tables, join, inCall, reload }: { chats: Talk[] | null, asks: number, me: Presence | null, token: string, conn: RoomConn | null, s: State | null, fail: string, open: (t: string, id?: number | string) => void, tables: () => void, join: () => void, inCall: boolean, reload: () => void }) {
 	const [info, setInfo] = useState(false); useBack(info, () => setInfo(false)); const c = chats?.find((x) => x.token === token), main = useRef<HTMLElement>(null)
 	useEffect(() => { const h = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key === 'k' && !document.querySelector('dialog[open]')) { const i = document.querySelector<HTMLInputElement>('.rtv-list .find input'); if (i) { e.preventDefault(); e.stopPropagation(); i.focus(); i.select() } } }; addEventListener('keydown', h, true); return () => removeEventListener('keydown', h, true) }, [])
 	const r = s?.room, two = r?.kind === 'direct', here = s && conn ? new Set(conn.sessions.map((x) => x.actor)) : null
-	const sub = !s || !r ? '' : two ? (c?.self ? t('Only you can read this.') : c?.status?.text ? `${c.status.icon} ${c.status.text}` : here!.size > 1 ? t('is here now') : c?.status?.s === 'online' ? t('Online') : t('Private conversation')) : r.startsAt ? when(r.startsAt) : n('%n person', '%n people', s.members.length + s.outside.length)
+	const sub = !s || !r ? '' : two ? (c?.self ? t('Only you can read this.') : flag(c?.status ?? null) ? flag(c!.status) + (c!.status!.till ? ' · ' + t('until {when}', { when: until(c!.status!.till) }) : '') : here!.size > 1 ? t('is here now') : c?.status?.s === 'online' ? t('Online') : t('Private conversation')) : r.startsAt ? when(r.startsAt) : n('%n person', '%n people', s.members.length + s.outside.length)
 	const calls = useRef({ open, tables }); calls.current = { open, tables } // the list is only drawn again when something in it has changed
 	const left = () => { if (conn) conn.forget = true; keep(token, null); setInfo(false); reload(); open('') }
 	const out = useRef(left); out.current = left
 	useEffect(() => { const h = () => out.current(); addEventListener('rtv-left', h); return () => removeEventListener('rtv-left', h) }, [])
 	return <div class={'rtv-talk' + (token ? ' has' : '') + (standalone() ? ' app' : '')}>
-		<List today={new Date().toDateString()} chats={chats} asks={asks} active={token} open={(tk, id) => calls.current.open(tk, id)} tables={() => calls.current.tables()} />
+		<List today={new Date().toDateString()} chats={chats} asks={asks} me={me} active={token} open={(tk, id) => calls.current.open(tk, id)} tables={() => calls.current.tables()} />
 		<Handed chats={chats} open={(tk) => calls.current.open(tk)} />
 		<main ref={main}>{!token ? <div class="empty"><i class="big" /><h2>{t('Everything that is said between the meetings')}</h2><p>{t('Write to one person or to a group. When writing takes too long, call everybody to the table.')}</p></div>
 			: fail || !s || !conn || !r ? <><header><button class="rtv-ib back" aria-label={t('All conversations')} onClick={() => open('')}><Icon name="back" /></button><span class="ti">{c && <h2>{title(c)}</h2>}</span></header>{fail ? <div class="empty"><p>{fail}</p></div> : <div class="rtv-wait" aria-label={t('Loading')} />}</>
@@ -128,6 +136,7 @@ export function ChatView({ chats, asks, token, conn, s, fail, open, tables, join
 						<div class="acts"><button class="rtv-ib seekit" aria-label={t('Search in this conversation')} title={t('Search in this conversation')} onClick={() => dispatchEvent(new Event('rtv-find'))}><Icon name="search" /></button>{!two && <button class="rtv-ib" aria-label={t('To the round table')} title={t('To the round table')} onClick={() => go(token)}><Icon name="table" /></button>}
 							{!inCall && !c?.self && <button class={'rtv-btn go' + (s.call ? ' live' : '')} onClick={join}><Icon name="cam" /><span>{s.call ? t('Join') : t('Call')}</span></button>}
 							<button class="rtv-ib" aria-label={t('Details')} title={t('Details')} aria-expanded={info} onClick={() => setInfo(!info)}><Icon name="info" /></button></div></header>
+						{two && !c?.self && c?.status?.s === 'dnd' && <p class="hush" role="status"><Icon name="moon" />{c.status.till ? t('{name} does not want to be disturbed until {when}. Your message waits quietly.', { name: c.name, when: until(c.status.till) }) : t('{name} does not want to be disturbed. Your message waits quietly.', { name: c.name })}</p>}
 						<div class="body"><Chat key={token} conn={conn} s={s} />{info && <Later key={'i' + token} get={() => side().then((x) => x.Details)} conn={conn} s={s} c={c} close={() => setInfo(false)} left={left} open={(tk: string) => { setInfo(false); open(tk) }} />}</div></>}</main>
 	</div>
 }

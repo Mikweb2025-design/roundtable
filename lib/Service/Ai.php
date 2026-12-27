@@ -147,7 +147,7 @@ class Ai {
 		return $body;
 	}
 
-	public function hear(#[\SensitiveParameter] array $a, #[\SensitiveParameter] string $sound, string $ext, string $lang, string $hint = ''): string {
+	public function hear(#[\SensitiveParameter] array $a, #[\SensitiveParameter] string $sound, string $ext, string $lang, string $hint = '', int $timeout = 25): string {
 		$parts = [['name' => 'model', 'contents' => $a['speech']], ['name' => 'file', 'contents' => $sound, 'filename' => 'speech.' . $ext]];
 		if ($lang !== '') {
 			$parts[] = ['name' => 'language', 'contents' => $lang];
@@ -155,7 +155,7 @@ class Ai {
 		if ($hint !== '') {
 			$parts[] = ['name' => 'prompt', 'contents' => $hint]; // names and topics, so that they are spelled right
 		}
-		return (string)($this->ask($a, 'POST', '/audio/transcriptions', ['multipart' => $parts], 60)['text'] ?? '');
+		return (string)($this->ask($a, 'POST', '/audio/transcriptions', ['multipart' => $parts], $timeout)['text'] ?? '');
 	}
 
 	public function write(#[\SensitiveParameter] array $a, string $task, #[\SensitiveParameter] string $text, int $timeout = 60, int $room = 0): string {
@@ -166,9 +166,23 @@ class Ai {
 			if (($r['stop_reason'] ?? '') === 'refusal') {
 				throw new \RuntimeException('AI service declined');
 			}
-			return trim(implode('', array_map(fn ($b) => ($b['type'] ?? '') === 'text' ? (string)$b['text'] : '', $r['content'] ?? [])));
+			return $this->said(implode('', array_map(fn ($b) => ($b['type'] ?? '') === 'text' ? (string)$b['text'] : '', $r['content'] ?? [])));
 		}
-		$r = $this->ask($a, 'POST', '/chat/completions', ['json' => ['model' => $a['text'], 'messages' => [['role' => 'system', 'content' => $task], ['role' => 'user', 'content' => $text]]] + ($room > 0 ? ['max_tokens' => $room] : [])], $timeout);
-		return trim((string)preg_replace('#^.*</think>#s', '', (string)($r['choices'][0]['message']['content'] ?? '')));
+		$ask = fn (array $more): array => $this->ask($a, 'POST', '/chat/completions', ['json' => ['model' => $a['text'], 'messages' => [['role' => 'system', 'content' => $task], ['role' => 'user', 'content' => $text]]] + $more], $timeout);
+		try {
+			$r = $ask($room > 0 ? ['max_tokens' => $room] : []);
+		} catch (\RuntimeException $e) {
+			// Newer models have another word for it, and think within the same limit.
+			if ($room === 0 || !str_contains($e->getMessage(), 'answered 400') || !str_contains($e->getMessage(), 'max_')) {
+				throw $e;
+			}
+			$r = $ask(['max_completion_tokens' => max(8000, $room * 2)]);
+		}
+		return $this->said((string)preg_replace('#^.*</think>#s', '', (string)($r['choices'][0]['message']['content'] ?? '')));
+	}
+
+	/** Silence is no answer: nobody should keep it for one. */
+	private function said(string $text): string {
+		return trim($text) !== '' ? trim($text) : throw new \RuntimeException('AI service gave an empty answer');
 	}
 }

@@ -87,5 +87,7 @@ bus?.subscribe('notifications:notification:received', (e: any) => {
 	if (x?.app !== 'roundtable' || !calls.test(x.link ?? '') || document.querySelector('.rtv-stage')) return
 	const at = Date.parse(x.datetime)
 	if (at && at < since) return
-	ring(x.subject, x.message, x.link, x.objectType === 'point', x.objectType === 'horn', x.objectType === 'raven')
+	const go = () => ring(x.subject, x.message, x.link, x.objectType === 'point', x.objectType === 'horn', x.objectType === 'raven')
+	// Whoever does not want to be disturbed finds it later among the notifications.
+	fetch(url('/api/banner/quiet'), { headers: { requesttoken: token() } }).then((r) => (r.ok ? r.json() : {})).then((r: { quiet?: boolean }) => { if (!r.quiet) go() }, go)
 })

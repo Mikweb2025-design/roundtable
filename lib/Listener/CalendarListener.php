@@ -21,6 +21,7 @@ use OCP\Calendar\Events\CalendarObjectMovedEvent;
 use OCP\Calendar\Events\CalendarObjectMovedToTrashEvent;
 use OCP\EventDispatcher\Event;
 use OCP\EventDispatcher\IEventListener;
+use OCP\Accounts\IAccountManager;
 use OCP\IUserManager;
 use Psr\Log\LoggerInterface;
 use Sabre\VObject\Reader;
@@ -36,6 +37,7 @@ class CalendarListener implements IEventListener {
 		private LoggerInterface $logger,
 		private GuestService $outside,
 		private MinutesService $minutes,
+		private IAccountManager $accounts,
 	) {
 	}
 
@@ -91,6 +93,15 @@ class CalendarListener implements IEventListener {
 		$e = null;
 		foreach ($v->select('VEVENT') as $x) {
 			$e = isset($x->{'RECURRENCE-ID'}) ? $e : $x;
+		}
+		// A stranger who knows the link and invites the owner must not get hold of the room.
+		$by = strtolower((string)$e?->ORGANIZER);
+		$owner = $this->users->get($room['owner']);
+		$more = $owner === null ? [] : array_map(fn ($p) => $p->getValue(), $this->accounts->getAccount($owner)->getPropertyCollection(IAccountManager::COLLECTION_EMAIL)->getProperties());
+		$mine = array_filter(array_map(fn ($x) => strtolower((string)$x), [$owner?->getEMailAddress(), $owner?->getSystemEMailAddress(), $owner?->getPrimaryEMailAddress(), ...$more]));
+		if ($fresh && str_starts_with($by, 'mailto:') && !in_array(substr($by, 7), $mine, true)) {
+			$this->db->update('rtv_rooms', ['cal_uri' => CalendarService::KEPT], ['id' => $room['id'], 'cal_uri' => CalendarService::PENDING]);
+			return;
 		}
 		$gone = $event instanceof CalendarObjectDeletedEvent || $event instanceof CalendarObjectMovedToTrashEvent;
 		if ($gone || $e === null || strtoupper((string)$e->STATUS) === 'CANCELLED') {

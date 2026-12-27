@@ -490,6 +490,9 @@ class RoomController extends Base {
 			$this->db->delete('rtv_later', ['message_id' => $id]);
 			$this->notifier->withdraw($room, 'nudge', (string)$id);
 			$this->notifier->withdraw($room, 'well', (string)$id);
+			if (str_contains($m['meta'], '"well"')) {
+				$this->chat->loose($room, $m['thread_id']);
+			}
 			$this->chat->revive($room, $m);
 			$this->db->bump($room['id']); // a note about this message vanishes by itself, one about another stays
 		});
@@ -696,7 +699,9 @@ class RoomController extends Base {
 				$this->rooms->delete($room);
 				return;
 			}
-			$this->db->delete('rtv_members', ['room_id' => $room['id'], 'uid' => $me->uid]);
+			if ($this->db->delete('rtv_members', ['room_id' => $room['id'], 'uid' => $me->uid] + ($handed ? [] : ['role' => $me->role])) === 0) {
+				throw new Refused('busy', 409); // somebody made them the owner in this very moment
+			}
 			$this->db->delete('rtv_scrolls', ['room_id' => $room['id'], 'who' => $me->uid]);
 			$this->meetings->expel($room, ['actor' => $me->uid]);
 			$this->rooms->forget($room, (string)$me->uid);
@@ -799,7 +804,10 @@ class RoomController extends Base {
 			if ($uid === $room['owner']) {
 				throw new Refused('owner_stays');
 			}
-			$this->db->delete('rtv_members', ['room_id' => $room['id'], 'uid' => $uid]);
+			$was = $this->db->one('rtv_members', ['room_id' => $room['id'], 'uid' => $uid]);
+			if ($was !== null && ($was['role'] === 'owner' || $this->db->delete('rtv_members', ['id' => $was['id'], 'role' => $was['role']]) === 0)) {
+				throw new Refused('busy', 409);
+			}
 			$this->db->delete('rtv_scrolls', ['room_id' => $room['id'], 'who' => $uid]);
 			$this->meetings->expel($room, ['actor' => $uid]);
 			$this->rooms->forget($room, $uid);

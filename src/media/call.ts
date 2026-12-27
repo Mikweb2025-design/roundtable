@@ -2,6 +2,7 @@ import type { RoomConn } from '../room'
 import { root, token as csrf } from '../nc'
 import { home, mine } from '../lang'
 import { Mesh } from './mesh'
+import { near } from './near'
 import { dress, dresser, isPlace, loadLook, saveLook, type Back, type Look } from './look'
 import { Front, type Side } from './front'
 import { Rewind } from './rewind'
@@ -99,7 +100,7 @@ export class Call {
 	async start(tracks: { mic: MediaStreamTrack | null, cam: MediaStreamTrack | null }) {
 		this.seat = this.conn.seat
 		this.mic = tracks.mic; this.cam = tracks.cam; this.dressed(); this.conn.entering = true
-		this.joinedAt = this.conn.now()
+		this.joinedAt = this.conn.now(); near.fresh()
 		void this.awake(); document.addEventListener('visibilitychange', this.awake); sounding(1); audio().resume().catch(() => {}); ears(); this.answered(); this.mind('mic'); this.mind('cam')
 		await this.link()
 		if (this.ending) return
@@ -128,6 +129,7 @@ export class Call {
 				if (turn !== this.turn) { sfu.close(); return }
 				this.direct = () => this.fallback(cfg.ice)
 				sfu.onLost = () => { if (this.transport !== sfu) return; sfu.close(); this.transport = null; this.conn.emit(); if (this.seat) return this.again(500 + Math.random() * 2500); this.misses = sfu.proven ? 0 : this.misses + 1; this.rejoin(this.misses) }
+				sfu.onDark = () => { if (this.transport !== sfu || !this.screen) return; void this.setScreen(false); this.problem = 'screen'; this.conn.emit() }
 				this.use(sfu)
 			} catch (e) {
 				sfu.close()
@@ -192,7 +194,7 @@ export class Call {
 	}
 
 	private isModerator(actor: string) { return this.conn.state?.members.some((m) => m.id === actor && m.role !== 'member') }
-	private urgent() { this.conn.urgent = !!this.conn.state?.call?.groups || [...(this.transport?.remotes.values() ?? [])].some((r) => !r.ready) || this.conn.now() - Math.max(this.joinedAt, this.movedAt) < 8 }
+	private urgent() { const ends = this.conn.state?.call?.groups?.endsAt ?? 0; this.conn.urgent = (ends > 0 && ends - this.conn.now() < 5) || [...(this.transport?.remotes.values() ?? [])].some((r) => !r.ready) || this.conn.now() - Math.max(this.joinedAt, this.movedAt) < 8 }
 
 	private sync() {
 		if (this.transport && this.sid && this.sid !== this.conn.sid) {
@@ -211,7 +213,7 @@ export class Call {
 			this.group = own
 			this.transport?.close(); this.transport = null; this.direct = null; this.speaking = ''; this.early = []
 			this.joinedAt = this.joinedAt || this.conn.now(); this.movedAt = this.conn.now()
-			this.link().catch(() => this.rejoin(1))
+			this.link(true).catch(() => this.rejoin(1)) // one bad line must not take the whole group off the media server
 			this.conn.emit()
 			return
 		}
@@ -271,7 +273,7 @@ export class Call {
 		if (on && this.whisper?.talk) return // what is meant for one must never reach all by a slip of the finger
 		this.problem = ''
 		const turn = ++this.turns.mic
-		if (on && (!this.mic || this.mic.readyState === 'ended')) {
+		if (on && (!this.mic || this.mic.readyState === 'ended' || this.mic.muted)) { // muted from outside: after a phone call it is there and gives nothing
 			let raw: MediaStreamTrack
 			try { raw = await capture('mic', this.prefs.micId) } catch { if (turn === this.turns.mic) { this.problem = 'mic'; this.conn.emit() } return }
 			if (turn !== this.turns.mic || this.ending) { raw.stop(); return }
@@ -489,7 +491,7 @@ export class Call {
 		for (const [sid, track] of want) if (!this.meters.has(sid)) this.meters.set(sid, { track, ...meter(track) })
 		this.beat++
 		// One's own voice belongs to it: an answer without its question is hard to follow.
-		this.rewind.tick(want, this.speaking, this.conn.sessions, this.beat)
+		if (!this.seat) this.rewind.tick(want, this.speaking, this.conn.sessions, this.beat)
 		if (this.whisper && this.beat % 10 === 0) { const w = this.whisper; if (!this.conn.sessions.some((s) => s.sid === w.sid && s.inCall && (s.group ?? 0) === this.group)) this.hangWhisper(false); else w.line.update([w.sid]) }
 		if (this.beat % 40 === 0) { if (this.whisper?.talk) this.transport?.send({ k: 'wh', on: true }); for (const s of this.whisperers) if (!this.conn.sessions.some((x) => x.sid === s && x.inCall) || (s !== this.conn.sid && Date.now() - (this.whAt.get(s) ?? 0) > 10000)) { this.whisperers.delete(s); this.conn.emit() } }
 		const write = !!this.conn.state?.call?.transcript && this.writeMe && !this.group && !this.chair
@@ -515,6 +517,7 @@ export class Call {
 			const muted = sid === this.conn.sid ? !this.mic?.enabled : this.conn.sessions.find((s) => s.sid === sid)?.mic === false
 			const v = muted ? 0 : m.level()
 			this.levels.set(sid, v)
+			if (v && sid !== this.conn.sid) { const who = this.conn.sessions.find((s) => s.sid === sid)?.actor; if (who) near.hear(who, v) }
 			// Silence is written once and then left alone.
 			marks.get(sid)?.forEach((el) => { const to = v < 0.05 ? '0' : v.toFixed(1); if (el.style.getPropertyValue('--v') !== to) el.style.setProperty('--v', to) })
 			if (v > max) { max = v; top = sid }

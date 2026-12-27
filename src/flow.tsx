@@ -7,11 +7,11 @@ export function Flow({ call }: { call: Call }) {
 	const c = useRef<HTMLCanvasElement>(null)
 	useEffect(() => {
 		const el = c.current!, g = el.getContext('2d')!, room = el.parentElement!, sparks: { a: string, b: string, t: number }[] = []
-		let raf = 0, last = 0, seen = call.flow.n, drawn = '', moving = 0
+		let raf = 0, last = 0, seen = call.flow.n, drawn = '', moving = 0, nap = 0
 		const paint = (now: number) => {
-			raf = requestAnimationFrame(paint)
+			if (sparks.length || now < moving) raf = requestAnimationFrame(paint); else nap = window.setTimeout(() => { raf = requestAnimationFrame(paint) }, 240)
 			// Only the sparks move. Otherwise it looks a few times a second whether somebody sits elsewhere or the threads have grown.
-			if (now - last < (sparks.length || now < moving ? 30 : 250)) return
+			if (now - last < (sparks.length || now < moving ? 30 : 200)) return
 			last = now
 			const w = el.clientWidth, h = el.clientHeight, d = Math.min(2, devicePixelRatio || 1), box = room.getBoundingClientRect(), at = new Map<string, { x: number, y: number }>()
 			room.querySelectorAll<HTMLElement>('.rtv-tile[data-voice]').forEach((t) => { const b = t.getBoundingClientRect(); at.set(t.dataset.voice!, { x: b.left + b.width / 2 - box.left, y: b.top + b.height / 2 - box.top }) })
@@ -40,7 +40,7 @@ export function Flow({ call }: { call: Call }) {
 			}
 		}
 		raf = requestAnimationFrame(paint)
-		return () => cancelAnimationFrame(raf)
+		return () => { clearTimeout(nap); cancelAnimationFrame(raf) }
 	}, [call])
 	return <canvas ref={c} class="rtv-flow" aria-hidden="true" />
 }

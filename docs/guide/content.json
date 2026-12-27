@@ -1089,6 +1089,46 @@
 					]
 				},
 				{
+					"id": "voices",
+					"de": {
+						"title": "Stimmen um dich",
+						"what": "Du bestimmst selbst, wie laut und von welcher Seite du jede Person hörst. Das gilt nur für deine Ohren, niemand sonst merkt etwas davon.",
+						"how": [
+							"Drücke im Anruf L, oder öffne **Mehr**, dann **Nur für dich**, dann **Stimmen um dich**.",
+							"Zieh eine Person näher zu dir: Sie wird lauter. Zieh sie weiter weg: Sie wird leiser.",
+							"Zieh sie nach links oder rechts: Mit Kopfhörern hörst du sie von dieser Seite.",
+							"Zieh sie über den Rand der Tafel hinaus: Du hörst sie in diesem Anruf nicht mehr."
+						],
+						"good": [
+							"**Stimmen angleichen** macht leise Personen von selbst lauter und laute leiser.",
+							"**Um mich verteilen** setzt alle rund um dich, dann lassen sich Stimmen leichter auseinanderhalten.",
+							"Ein Doppelklick auf eine Person oder **Alles wie sonst** stellt die normale Lautstärke wieder her.",
+							"Auf dem Bild einer Person zeigt ein kleines Ohr, dass du sie anders hörst.",
+							"Das nächste Mal klingt es wieder so. Nur wen du ganz stumm gestellt hast, hörst du dann wieder."
+						]
+					},
+					"en": {
+						"title": "Voices around you",
+						"what": "You decide how loud and from which side you hear each person. It is only for your ears, nobody else notices.",
+						"how": [
+							"Press L in the call, or open **More**, then **Just for you**, then **Voices around you**.",
+							"Drag a person closer to you: they get louder. Drag them away: they get quieter.",
+							"Drag them to the left or right: with headphones you hear them from that side.",
+							"Drag them over the edge of the table: you no longer hear them in this call."
+						],
+						"good": [
+							"**Even out the voices** makes quiet people louder and loud ones quieter by itself.",
+							"**Spread them around me** seats everybody around you, which makes voices easier to tell apart.",
+							"A double click on a person, or **All as usual**, brings the normal volume back.",
+							"A small ear on somebody's picture shows that you hear them differently.",
+							"Next time it sounds the same again. Only somebody you silenced completely is heard again."
+						]
+					},
+					"pics": [
+						"voices"
+					]
+				},
+				{
 					"id": "whisper",
 					"de": {
 						"title": "Flüstern",
@@ -1914,6 +1954,46 @@
 					]
 				},
 				{
+					"id": "status",
+					"de": {
+						"title": "Dein Status",
+						"what": "Hisse ein Banner mit Emoji, Text und Farbe. Die anderen sehen im Chat, was du gerade machst und ob du Zeit hast.",
+						"how": [
+							"Klicke im Chat ganz oben links auf dein Bild.",
+							"Wähle ein Emoji und schreib ein paar Worte, oder nimm einen der Vorschläge.",
+							"Wähle unter **Bist du da?** zum Beispiel **Nicht stören**.",
+							"Wähle unter **Wie lange?**, wann alles von selbst wieder verschwindet.",
+							"Klicke auf **Banner hissen**."
+						],
+						"good": [
+							"Mit dem Stern merkst du dir einen Status für das nächste Mal.",
+							"Bei **Nicht stören** klingelt nichts. Wer dir schreibt, liest, bis wann du nicht gestört werden möchtest.",
+							"Bei **Unsichtbar** halten dich die anderen für offline.",
+							"Es ist derselbe Status wie überall in Nextcloud. Nur die Farbe gibt es allein hier."
+						]
+					},
+					"en": {
+						"title": "Your status",
+						"what": "Raise a banner with an emoji, words and a colour. In the chat the others see what you are doing and whether you have time.",
+						"how": [
+							"In the chat, click your picture at the top left.",
+							"Choose an emoji and write a few words, or take one of the suggestions.",
+							"Under **Are you there?** choose **Do not disturb**, for example.",
+							"Under **For how long?** choose when all of it comes down by itself.",
+							"Click **Raise the banner**."
+						],
+						"good": [
+							"The star keeps a status for the next time.",
+							"With **Do not disturb** nothing rings. Whoever writes to you reads until when you do not want to be disturbed.",
+							"With **Invisible** the others think you are offline.",
+							"It is the same status as everywhere in Nextcloud. Only the colour exists here alone."
+						]
+					},
+					"pics": [
+						"banner"
+					]
+				},
+				{
 					"id": "newgroup",
 					"de": {
 						"title": "Neue Unterhaltung oder Gruppe",
@@ -2526,6 +2606,7 @@
 							"C: Chat, Protokoll und Personen an der Seite öffnen oder schließen.",
 							"B: Hintergrund und Filter.",
 							"R: Was war das? Das zuletzt Gesagte noch einmal hören.",
+							"L: Stimmen um dich, wen du wie laut hörst.",
 							"O: Merlin fragen, nur für Mitglieder.",
 							"D: eine Entscheidung festhalten.",
 							"T: eine Aufgabe festhalten.",
@@ -2549,6 +2630,7 @@
 							"C: open or close chat, meeting notes and people at the side.",
 							"B: background and filters.",
 							"R: What was that? Hear the last thing said once more.",
+							"L: voices around you, how loud you hear whom.",
 							"O: ask Merlin, only for members.",
 							"D: write down a decision.",
 							"T: write down a task.",

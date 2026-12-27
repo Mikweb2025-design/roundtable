@@ -13,7 +13,6 @@ use OCP\Collaboration\Collaborators\ISearch;
 use OCP\IUserManager;
 use OCP\Security\ISecureRandom;
 use OCP\Share\IShare;
-use OCP\UserStatus\IManager as IStatus;
 use Psr\Container\ContainerInterface;
 
 /** Everything a conversation can do beyond a single room: the list, direct messages, who is told what, messages for later. */
@@ -28,7 +27,7 @@ class ChatService {
 		private Notifier $notifier,
 		private IUserManager $users,
 		private ISecureRandom $random,
-		private IStatus $status,
+		private BannerService $banners,
 		private ContainerInterface $box,
 		private ISearch $search,
 	) {
@@ -100,7 +99,7 @@ class ChatService {
 				$others[$m['room_id']] = $m['uid'];
 			}
 		}
-		$status = $this->presence(array_values(array_unique($others)));
+		$status = $this->banners->of([$uid, ...array_values($others)]);
 		$out = [];
 		foreach ($rows as $r) {
 			$m = $last[$r['id']] ?? null;
@@ -117,16 +116,7 @@ class ChatService {
 				'last' => $m === null ? null : ['id' => $m['id'], 'mine' => $m['actor'] === $uid, 'name' => str_starts_with($m['actor'], 'guest:') ? $m['actor_name'] : $this->rooms->name($m['actor']), 'kind' => $m['kind'], 'body' => mb_substr($m['body'], 0, 160), 'voice' => str_contains($m['meta'], '"voice"')]];
 		}
 		usort($out, fn ($a, $b) => $b['at'] <=> $a['at']);
-		return ['now' => time(), 'asks' => count($this->db->asked($uid)), 'chats' => $out, 'unread' => count(array_filter($out, fn ($c) => $c['unread'] > 0 && $c['notify'] !== 'none'))];
-	}
-
-	/** @param string[] $uids @return array<string,array{s:string,icon:string,text:string}> */
-	public function presence(array $uids): array {
-		$out = [];
-		foreach ($uids ? $this->status->getUserStatuses(array_slice($uids, 0, 300)) : [] as $id => $s) {
-			$out[(string)$id] = ['s' => $s->getStatus(), 'icon' => (string)$s->getIcon(), 'text' => (string)$s->getMessage()];
-		}
-		return $out;
+		return ['now' => time(), 'asks' => count($this->db->asked($uid)), 'me' => $this->banners->me($uid, $status[$uid] ?? null), 'chats' => $out, 'unread' => count(array_filter($out, fn ($c) => $c['unread'] > 0 && $c['notify'] !== 'none'))];
 	}
 
 	/** What somebody wants to hear about: everything, only what is meant for them, or nothing. */
@@ -310,7 +300,7 @@ class ChatService {
 				}
 				$last = $this->db->one('rtv_messages', ['room_id' => $room['id'], 'actor' => $l['uid']], 'id', true)['id'] ?? 0;
 				try {
-					$this->say($room, new Actor($l['uid'], $this->rooms->name($l['uid']), $l['uid'], $m['role']), 'text', $l['body'], [], 0, $l['thread_id']);
+					$this->say($room, new Actor($l['uid'], $this->rooms->name($l['uid']), $l['uid'], $m['role']), 'text', $l['body'], [], $l['reply_to'] > 0 && $this->db->one('rtv_messages', ['id' => $l['reply_to'], 'room_id' => $room['id']]) !== null ? $l['reply_to'] : 0, $l['thread_id']);
 					$this->db->bump($room['id']); // it is not waiting any more
 				} catch (\Throwable) {
 					// Said already, only the notification failed: then it must not be said again every ten minutes.
@@ -531,6 +521,13 @@ class ChatService {
 			$this->notifier->send($left, 'nudge', $room, $this->about($m), 'nudge', (string)$m['id']);
 		}
 		return count($left);
+	}
+
+	/** A message was only kept because a well hung on it. When that is over it may go again, like all the others. */
+	public function loose(array $room, int $root): void {
+		if ($root > 0 && $this->db->count('rtv_messages', ['thread_id' => $root, 'wants' => WellService::OPEN]) === 0) {
+			$this->db->update('rtv_messages', ['expires_at' => $room['expire'] > 0 ? time() + $room['expire'] : 0], ['id' => $root, 'expires_at' => WellService::HELD]);
+		}
 	}
 
 	/** Messages with an end. */

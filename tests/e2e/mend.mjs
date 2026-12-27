@@ -48,7 +48,7 @@ if (part !== 'call') {
 	// Taken out, and signed out.
 	await api(M, 'DELETE', '/r/' + tk + '/leave').catch(() => {})
 	await M.app('/chat/' + tk); await M.page.locator('.rtv-chat textarea').first().waitFor(); await api(A, 'DELETE', `/r/${tk}/members/marco`); ok('whoever was taken out is told', await until(async () => /does not exist or is closed/.test(await M.page.locator('body').innerText())))
-	await A.app('/chat/' + tk); await box.waitFor(); await box.fill('A thought'); await A.ctx.clearCookies(); ok('signed out: it says so', await until(async () => await P.locator('.rtv-off.out').count() === 1, 15000)); await P.screenshot({ path: dir + '/mend-out.png' })
+	await A.app('/chat/' + tk); await box.waitFor(); await box.fill('A thought'); await A.ctx.clearCookies(); ok('signed out: it says so', await until(async () => await P.locator('.rtv-off.out').count() === 1 || /\/login/.test(P.url()), 15000)) // Nextcloud's own pages may be quicker and ask for the password; await P.screenshot({ path: dir + '/mend-out.png' })
 }
 if (part !== 'chat') {
 	const B = part === 'call' ? A : await person('jonas'), Q = B.page, C = M.page

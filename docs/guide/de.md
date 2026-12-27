@@ -1,16 +1,16 @@
 # Round Table: die Anleitung
 
-Round Table bringt euch in Nextcloud an einen Tisch: mit Videoanrufen, Chat und kleinen Ritualen, die ein Treffen leichter machen. Diese Anleitung erklärt jede Funktion Schritt für Schritt. Du musst nicht alles lesen: Such dir heraus, was du gerade brauchst. Sie gilt für Version 0.30.0.
+Round Table bringt euch in Nextcloud an einen Tisch: mit Videoanrufen, Chat und kleinen Ritualen, die ein Treffen leichter machen. Diese Anleitung erklärt jede Funktion Schritt für Schritt. Du musst nicht alles lesen: Such dir heraus, was du gerade brauchst. Sie gilt für Version 0.31.0.
 
 ## Inhalt
 
 - **Loslegen**: [Die Startseite](#home) · [Ein Treffen planen](#plan) · [Der Raum](#room) · [Personen einladen](#people) · [Bevor du beitrittst](#prejoin) · [Im Anruf](#call) · [Ansichten und Umgebung](#layouts) · [Als App installieren](#install)
 - **Gemeinsam**: [Das Menü „Gemeinsam“](#menu_together) · [Tafel](#board) · [Abstimmung](#poll) · [Fragen aus der Runde](#questions) · [Gruppen](#groups) · [Das Schwert geht um](#sword) · [Tjost](#joust) · [Der Spiegel](#mirror) · [Der Schwarze Ritter](#knight) · [Was ist daraus geworden?](#quests) · [Der Brunnen](#well) · [Barometer](#barometer) · [Stille Runde](#round) · [Ins Horn blasen](#horn) · [Leise Zeichen](#signs)
-- **Nur für dich**: [Das Menü „Nur für dich“](#menu_foryou) · [Hintergrund und Filter](#look) · [Untertitel und Übersetzung](#captions) · [Brücke der Sprachen](#bridge) · [Was war das?](#again) · [Flüstern](#whisper) · [Die KI fragen](#askai) · [Merlin fragen](#merlin) · [Der Rabe](#raven)
+- **Nur für dich**: [Das Menü „Nur für dich“](#menu_foryou) · [Hintergrund und Filter](#look) · [Untertitel und Übersetzung](#captions) · [Brücke der Sprachen](#bridge) · [Was war das?](#again) · [Stimmen um dich](#voices) · [Flüstern](#whisper) · [Die KI fragen](#askai) · [Merlin fragen](#merlin) · [Der Rabe](#raven)
 - **Diese Besprechung**: [Das Menü „Diese Besprechung“](#menu_meeting) · [Festhalten](#note) · [Karte des Reichs](#realm) · [Themen und Zeit](#topics) · [Ziel der Besprechung](#grail) · [Gemeinsam besiegeln](#seal) · [Aufnehmen](#record) · [Mitschrift](#transcript) · [Laternen](#lanterns) · [Gehen und beenden](#end)
 - **Nach dem Treffen**: [Protokoll](#notes) · [Der Herold](#herald) · [Noch einmal ansehen](#replay) · [Poster](#poster)
 - **Wenn du nicht dabei sein kannst**: [Der Stuhl, der spricht](#chair) · [Ruf mich, wenn es so weit ist](#callme) · [Themen vorher klären](#early)
-- **Chat**: [Der Chat](#chat) · [Neue Unterhaltung oder Gruppe](#newgroup) · [Alle fragen](#ask) · [Liste für alle](#tick) · [Wachssiegel](#seals) · [Schneller und schöner schreiben](#writing) · [Sprachnachrichten](#voice) · [Fotos und Dateien schicken](#files) · [Dokumente lesen](#documents) · [Mit Nachrichten arbeiten](#messages) · [Der Chat auf dem Handy](#chatphone)
+- **Chat**: [Der Chat](#chat) · [Dein Status](#status) · [Neue Unterhaltung oder Gruppe](#newgroup) · [Alle fragen](#ask) · [Liste für alle](#tick) · [Wachssiegel](#seals) · [Schneller und schöner schreiben](#writing) · [Sprachnachrichten](#voice) · [Fotos und Dateien schicken](#files) · [Dokumente lesen](#documents) · [Mit Nachrichten arbeiten](#messages) · [Der Chat auf dem Handy](#chatphone)
 - **Livestream**: [Livestream](#stream)
 - **Kalender**: [Videoanruf im Kalender](#calendar)
 - **Für die Verwaltung**: [Verbindungen](#connections) · [KI-Dienste](#ai) · [Auf Android und iPhone installieren](#phones)
@@ -634,6 +634,29 @@ Etwas nicht verstanden? Hör dir das zuletzt Gesagte noch einmal an, ohne jemand
 - Nur du hörst es, und nichts davon wird gespeichert.
 - Wird mitgeschrieben, liest du die Worte dabei mit.
 
+<a id="voices"></a>
+
+### Stimmen um dich
+
+Du bestimmst selbst, wie laut und von welcher Seite du jede Person hörst. Das gilt nur für deine Ohren, niemand sonst merkt etwas davon.
+
+![Stimmen um dich](de/voices.jpg)
+
+**So geht’s**
+
+1. Drücke im Anruf L, oder öffne **Mehr**, dann **Nur für dich**, dann **Stimmen um dich**.
+2. Zieh eine Person näher zu dir: Sie wird lauter. Zieh sie weiter weg: Sie wird leiser.
+3. Zieh sie nach links oder rechts: Mit Kopfhörern hörst du sie von dieser Seite.
+4. Zieh sie über den Rand der Tafel hinaus: Du hörst sie in diesem Anruf nicht mehr.
+
+**Gut zu wissen**
+
+- **Stimmen angleichen** macht leise Personen von selbst lauter und laute leiser.
+- **Um mich verteilen** setzt alle rund um dich, dann lassen sich Stimmen leichter auseinanderhalten.
+- Ein Doppelklick auf eine Person oder **Alles wie sonst** stellt die normale Lautstärke wieder her.
+- Auf dem Bild einer Person zeigt ein kleines Ohr, dass du sie anders hörst.
+- Das nächste Mal klingt es wieder so. Nur wen du ganz stumm gestellt hast, hörst du dann wieder.
+
 <a id="whisper"></a>
 
 ### Flüstern
@@ -1107,6 +1130,29 @@ Hier schreibt ihr zwischen den Treffen: zu zweit, in Gruppen oder in jedem Raum.
 - Moderatoren können dort Nachrichten nach einem Tag, einer Woche oder einem Monat verschwinden lassen.
 - Viele Unterhaltungen? Mit den drei Punkten daneben legst du sie **In einen Ordner**, nur für dich.
 
+<a id="status"></a>
+
+### Dein Status
+
+Hisse ein Banner mit Emoji, Text und Farbe. Die anderen sehen im Chat, was du gerade machst und ob du Zeit hast.
+
+![Dein Status](de/banner.jpg)
+
+**So geht’s**
+
+1. Klicke im Chat ganz oben links auf dein Bild.
+2. Wähle ein Emoji und schreib ein paar Worte, oder nimm einen der Vorschläge.
+3. Wähle unter **Bist du da?** zum Beispiel **Nicht stören**.
+4. Wähle unter **Wie lange?**, wann alles von selbst wieder verschwindet.
+5. Klicke auf **Banner hissen**.
+
+**Gut zu wissen**
+
+- Mit dem Stern merkst du dir einen Status für das nächste Mal.
+- Bei **Nicht stören** klingelt nichts. Wer dir schreibt, liest, bis wann du nicht gestört werden möchtest.
+- Bei **Unsichtbar** halten dich die anderen für offline.
+- Es ist derselbe Status wie überall in Nextcloud. Nur die Farbe gibt es allein hier.
+
 <a id="newgroup"></a>
 
 ### Neue Unterhaltung oder Gruppe
@@ -1460,6 +1506,7 @@ Mit diesen Tasten geht im Anruf vieles schneller. Drücke einfach die eine Taste
 - **C**: Chat, Protokoll und Personen an der Seite öffnen oder schließen.
 - **B**: Hintergrund und Filter.
 - **R**: Was war das? Das zuletzt Gesagte noch einmal hören.
+- **L**: Stimmen um dich, wen du wie laut hörst.
 - **O**: Merlin fragen, nur für Mitglieder.
 - **D**: eine Entscheidung festhalten.
 - **T**: eine Aufgabe festhalten.

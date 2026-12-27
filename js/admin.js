@@ -97,6 +97,8 @@ document.addEventListener('DOMContentLoaded', () => {
 		if (a.hint) box.append(el('p', { className: 'settings-hint', textContent: a.hint }))
 		box.append(field(a, 'name', t('roundtable', 'Name')), field(a, 'url', t('roundtable', 'Address'), { placeholder: 'https://ai.example.org/v1' }),
 			field(a, 'key', t('roundtable', 'API key'), { type: 'password', autocomplete: 'new-password', placeholder: a.hasKey ? t('roundtable', 'Saved. Leave empty to keep it.') : '' }))
+		const at = a.url, inputs = box.querySelectorAll('input')
+		if (a.hasKey) inputs[1].addEventListener('input', () => { inputs[2].placeholder = inputs[1].value.trim().replace(/\/+$/, '') === at ? t('roundtable', 'Saved. Leave empty to keep it.') : t('roundtable', 'New address: please enter the key again.') })
 		if (a.kind !== 'claude') { const f = field(a, 'speech', t('roundtable', 'Model that listens')); f.lastChild.setAttribute('list', list.id); f.lastChild.addEventListener('input', roles); box.append(f) }
 		const f = field(a, 'text', t('roundtable', 'Model that writes')); f.lastChild.setAttribute('list', list.id); f.lastChild.addEventListener('input', roles)
 		if (a.kind !== 'claude') { const v = field(a, 'voice', t('roundtable', 'Voice that reads translations aloud'), { placeholder: 'tts-1@alloy/nova' }); v.lastChild.addEventListener('input', roles); v.append(el('br'), el('small', { textContent: t('roundtable', 'Model, and its voices after @. Or one model for each language: it=model-one, de=model-two') })); box.append(v) }

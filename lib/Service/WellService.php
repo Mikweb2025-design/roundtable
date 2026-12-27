@@ -25,6 +25,9 @@ class WellService {
 	) {
 	}
 
+	/** An end so far away that it never comes: it hangs on a well, and had an end before. */
+	public const HELD = 9999999999;
+
 	public function dig(array $room, Actor $me, string $body, int $due, int $moment, int $thread): int {
 		$body = RoomService::clean($body, 500);
 		if ($body === '') {
@@ -38,7 +41,7 @@ class WellService {
 		$this->db->update('rtv_messages', ['wants' => self::OPEN, 'expires_at' => 0], ['id' => $id]); // it has to be there on its day
 		$root = $thread > 0 ? ($this->db->one('rtv_messages', ['id' => $id])['thread_id'] ?? 0) : 0;
 		if ($root > 0) {
-			$this->db->update('rtv_messages', ['expires_at' => 0], ['id' => $root]); // and so does what it hangs on
+			$this->db->update('rtv_messages', ['expires_at' => self::HELD], ['id' => $root, 'expires_at' => ['>', 0]]); // and so does what it hangs on
 		}
 		$this->rise($room, $id, $due);
 		$this->db->bump($room['id']);
@@ -88,9 +91,10 @@ class WellService {
 			if ($m['wants'] === self::OPEN) {
 				$this->hold($m);
 			}
-			$this->db->update('rtv_messages', ['wants' => 0, 'meta' => json_encode($meta, JSON_THROW_ON_ERROR), 'expires_at' => $room['expire'] > 0 ? time() + $room['expire'] : 0], ['id' => $m['id']]);
+			$this->db->update('rtv_messages', ['wants' => 0, 'meta' => json_encode($meta, JSON_THROW_ON_ERROR), 'expires_at' => $room['expire'] > 0 ? ($this->db->count('rtv_messages', ['thread_id' => $m['id'], 'wants' => self::OPEN]) > 0 ? self::HELD : time() + $room['expire']) : 0], ['id' => $m['id']]);
 		});
 		$this->db->delete('rtv_later', ['message_id' => $m['id'], 'body' => 'rise']);
+		$this->chat->loose($room, $m['thread_id']);
 		$this->notifier->withdraw($room, 'well', (string)$m['id']);
 		$this->db->touch($m['id']);
 		$this->stir($room);

@@ -75,7 +75,8 @@ export class Scribe {
 		const end = () => {
 			if (done || !speech || !chunks.length) return
 			done = true
-			const p = this.send({ sound: new Blob(chunks, { type: this.type }), at: Math.floor(at), seconds, draft: false, lang })
+			const piece = { sound: new Blob(chunks, { type: this.type }), at: Math.floor(at), seconds, draft: false, lang }
+			const p = this.send(piece).catch((e) => { if (e?.status && e.status < 500) throw e; return new Promise((ok) => setTimeout(ok, 2000)).then(() => this.send(piece)) }) // the network was gone for a moment
 				.then((h) => this.show(n, h, true)).catch(() => this.show(n, { body: '', lang: '' }, true)) // a lost piece must not disturb the call
 			this.sending.add(p); p.finally(() => this.sending.delete(p))
 		}

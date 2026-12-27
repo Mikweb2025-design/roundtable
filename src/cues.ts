@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'preact/hooks'
-import { audio } from './media/devices'
+import { audio, sounding } from './media/devices'
 import { t } from './nc'
 import type { RoomConn } from './room'
 import type { Session } from './types'
@@ -29,10 +29,12 @@ function knock(c: AudioContext, out: AudioNode, at: number, loud: number) {
 	}
 }
 /** Plays one, at most once a second of a kind. True when it was played. */
-export function cue(what: Cue) {
+export function cue(what: Cue, again = false): boolean {
 	try {
-		const c = audio(), t0 = performance.now()
-		if (!on || c.state !== 'running' || t0 - (last.get(what) ?? -1e9) < 1000) return false
+		if (!on) return false
+		const c = audio(), t0 = performance.now(); sounding(1); window.setTimeout(() => sounding(-1), 3500) // outside a call the loudspeaker may sleep again
+		if (c.state === 'suspended' && !again) { c.resume().then(() => { if (performance.now() - t0 < 1500) cue(what, true) }, () => {}); return true } // it was only asleep
+		if (c.state !== 'running' || t0 - (last.get(what) ?? -1e9) < 1000) return false
 		last.set(what, t0); const out = c.createGain(), at = c.currentTime + 0.02; out.gain.value = 0.34; out.connect(c.destination); window.setTimeout(() => out.disconnect(), 3500)
 		if (what === 'hand') { knock(c, out, at, 0.9); knock(c, out, at + 0.17, 1); bell(c, out, at + 0.36, 880, 1.3, 0.34) }
 		else if (what === 'come') { bell(c, out, at, 523.25, 0.7, 0.22); bell(c, out, at + 0.11, 783.99, 1.0, 0.22) }

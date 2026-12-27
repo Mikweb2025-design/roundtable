@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.31.0
+- New: “Voices around you”. Decide for yourself how loud and from which side you hear everybody: drag people around a table, closer is louder, over the edge is silence. Press L in a call
+- New: “Even out the voices” makes quiet people louder and loud ones quieter by itself
+- New: your own status in the chat, on a banner that moves in the wind: emoji, words, colour, and an end that comes by itself. Keep the ones you use often
+- New: “Do not disturb” keeps the app from ringing and from sending messages to your phone, and whoever writes to you sees until when
+- An answer to a message far up now shows what it answers
+- Fixed: text was lost when it could not be sent while you were in another conversation
+- Fixed: “Talk about this page” while editing changed the old message
+- Fixed: a message sent later lost what it replied to
+- Fixed: a slow server could make a message appear twice
+- Fixed: pictures that did not load once stayed empty until the page was opened again
+- Fixed: a voice message began to play after the conversation had been left
+- Fixed: a call everybody left without hanging up counted the empty time, and the next call did not ring
+- Fixed: a room could end up without an owner when two people left at the same moment
+- Fixed: a new account without a task list did not get its tasks
+- Fixed: “In a call” stayed when a meeting became a livestream
+- Fixed: whoever stood in the calendar event already was shown as invited although no mail had gone out
+- Fixed: files of a deleted account led to an error, two topics could run at once, and a message a well had hung on never disappeared
+- Fixed: one bad connection while changing groups took the whole group off the media server
+- Fixed: on a slow line pictures could begin all over again and never arrive
+- Fixed: after a phone call the microphone could stay silent although it showed as on
+- Fixed: whoever shared a screen was not told when it did not reach the others
+- Fixed: the speaker view showed yourself while you were talking
+- Fixed: a short failure of the speech service cost a whole sentence, and one that hangs no longer slows down all of Nextcloud
+- Fixed: the notes failed with newer OpenAI models, and a slow AI held up reminders and messages sent later
+- Fixed: the dashboard now names and opens private chats properly
+- Faster: less work for the browser during groups, livestreams and in the view of the conversation as stars
+- Safer: an event of somebody else that contains the link can no longer take over a room made in the calendar
+- Safer: with a media server, whoever goes to another group or into the audience is cut off from the voices of the one they left at once
+
 ## 0.30.1
 - Fixed: meeting notes and scrolls were still mailed to accounts that an administrator had switched off
 - Fixed: opening a conversation while the line was down ended in an empty page; now it stays and tries again by itself

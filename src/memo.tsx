@@ -58,10 +58,15 @@ let playing: HTMLAudioElement | null = null
 export function Voice({ m, conn }: { m: Message, conn: RoomConn }) {
 	const a = useRef<HTMLAudioElement | null>(null), [on, setOn] = useState(false), [at, setAt] = useState(0), [speed, setSpeed] = useState(1)
 	const len = Math.max(1, m.meta?.voice ?? 1)
-	useEffect(() => () => { if (a.current) { a.current.pause(); URL.revokeObjectURL(a.current.src) } }, [])
+	const left = useRef(new AbortController()), loading = useRef(false)
+	useEffect(() => () => { left.current.abort(); if (a.current) { a.current.pause(); URL.revokeObjectURL(a.current.src) } }, [])
 	const play = () => attempt(async () => {
 		if (!a.current) {
-			const x = new Audio(URL.createObjectURL(await load(conn, m)))
+			if (loading.current) return
+			loading.current = true; let sound: Blob
+			try { sound = await load(conn, m, left.current.signal) } catch (e) { if (left.current.signal.aborted) return; throw e } finally { loading.current = false }
+			if (left.current.signal.aborted) return // whoever went on does not want to hear it any more
+			const x = new Audio(URL.createObjectURL(sound))
 			x.ontimeupdate = () => setAt(x.currentTime); x.onplay = () => setOn(true); x.onpause = () => setOn(false); x.onended = () => { setOn(false); setAt(0); x.currentTime = 0 }
 			a.current = x
 		}
