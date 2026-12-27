@@ -6,7 +6,7 @@ import { api, person, problems, URL_ } from './lib.mjs'
 const [, , out, box] = process.argv; let bad = 0
 const ok = (n, v, x = '') => { console.log(v ? 'ok  ' : 'FAIL', n, x); if (!v) bad++ }
 const decode = (s) => s.replace(/=\r?\n/g, '').replace(/=([0-9A-F]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16)))
-const mails = () => readdirSync(box).sort().map((f) => { const raw = readFileSync(`${box}/${f}`, 'latin1'); const b64 = [...raw.matchAll(/base64\r?\n(?:[\w-]+:.*\r?\n)*\r?\n([A-Za-z0-9+/=\r\n]+)/g)].map((m) => Buffer.from(m[1], 'base64').toString()).join('\n'); return { to: f.slice(4, -4), subject: raw.match(/^Subject: (.*(?:\r?\n .*)*)/m)?.[1] ?? '', text: decode(raw) + b64 } })
+const mails = () => readdirSync(box).sort().map((f) => { const raw = readFileSync(`${box}/${f}`, 'latin1'); const b64 = [...raw.matchAll(/base64\r?\n(?:[\w-]+:.*\r?\n)*\r?\n([A-Za-z0-9+/=\r\n]+)/g)].map((m) => Buffer.from(m[1], 'base64').toString()).join('\n'); return { to: f.replace(/^[\d.]+-/, '').slice(0, -4), subject: raw.match(/^Subject: (.*(?:\r?\n .*)*)/m)?.[1] ?? '', text: decode(raw) + b64 } })
 const clear = () => readdirSync(box).forEach((f) => rmSync(`${box}/${f}`))
 const until = async (fn, ms = 9000) => { for (const t = Date.now(); Date.now() - t < ms;) { const v = await fn(); if (v) return v; await new Promise((r) => setTimeout(r, 250)) } return null }
 const occ = (...a) => execFileSync('docker', ['exec', '-u', 'www-data', 'nc-roundtable', 'php', 'occ', ...a])

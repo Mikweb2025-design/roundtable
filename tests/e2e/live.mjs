@@ -1,6 +1,6 @@
 // Captions while somebody is still speaking, in a language nobody has chosen, translated for the reader, improved after the call.
 // Needs tests/speech/app with the slow provider preferred and the fast one chosen for captions. node tests/e2e/live.mjs <outdir>
-import { api, person, problems } from './lib.mjs'
+import { api, person, problems, tool } from './lib.mjs'
 const out = process.argv[2], sleep = (ms) => new Promise((r) => setTimeout(r, ms)); let bad = 0
 const ok = (n, v, x = '') => { console.log(v ? 'ok  ' : 'FAIL', n, x); if (!v) bad++ }
 const [A, M] = await Promise.all([person('anna'), person('marco')])
