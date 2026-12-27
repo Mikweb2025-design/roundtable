@@ -538,7 +538,7 @@ class ChatService {
 	public function expire(): void {
 		$rooms = [];
 		foreach ($this->db->expired(time()) as $m) {
-			if ($this->db->delete('rtv_messages', ['id' => $m['id'], 'expires_at' => ['<', time() + 1]]) === 0) {
+			if ($this->db->delete('rtv_messages', ['id' => $m['id'], 'expires_at' => $m['expires_at']]) === 0) {
 				continue; // somebody has just answered it: it stays with the answer
 			}
 			$this->db->delete('rtv_reacts', ['message_id' => $m['id']]);

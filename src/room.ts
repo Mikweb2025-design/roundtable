@@ -19,10 +19,10 @@ export async function call<T = any>(method: string, path: string, body?: unknown
 }
 
 /** For what must not hang for ever: after a change of network an answer may never come, and nothing else would be asked meanwhile. */
-const within = (ms: number) => { const c = new AbortController(); setTimeout(() => c.abort(new ApiError('offline', 0)), ms); return c.signal }
+export const within = (ms: number) => { const c = new AbortController(); setTimeout(() => c.abort(new ApiError('offline', 0)), ms); return c.signal }
 
 /** Like `call`, for something heavy: says how far it is, and can be stopped. */
-function carry<T>(path: string, body: FormData, headers: Record<string, string>, far: (part: number) => void, stop: AbortSignal): Promise<T> {
+export function carry<T>(path: string, body: FormData, headers: Record<string, string>, far: (part: number) => void, stop: AbortSignal): Promise<T> {
 	return new Promise((ok, no) => {
 		const x = new XMLHttpRequest()
 		x.open('POST', url('/api' + path)); x.responseType = 'json'
@@ -211,14 +211,14 @@ export class RoomConn {
 		return true
 	}
 
-	private came = { name: '', invite: '' }
+	private came = { name: '', password: '', invite: '' }
 	/** The way in is closed: the invitation was taken back, or a visitor was away too long. */
 	shut = false
 	async open(name = '', password = '', invite = '') {
-		this.came = { name, invite }
+		this.came = { name, password, invite }
 		const j = await call('POST', `/r/${this.token}/join`, { name, password, invite }, {}, within(30000))
 		this.sid = j.sid; this.key = j.key; this.admitted = j.admitted
-		if (this.admitted) await this.refresh()
+		if (this.admitted) await this.refresh().catch(() => {}) // the loop fetches it then
 		this.loop()
 		this.emit()
 	}
@@ -437,7 +437,7 @@ export class RoomConn {
 		const r = await this.api(method, path, body)
 		this.poke() // the others need not wait until this window has caught up
 		// It is done, even if this window can not see it yet: calling it failed would make people do it twice.
-		await this.refresh().catch(() => this.soon())
+		await this.refresh().catch(() => { this.rev = -1; this.soon() }) // the next beat fetches it, whether the server counts it as a change or not
 		return r
 	}
 
@@ -507,9 +507,9 @@ export class RoomConn {
 			if (key === 'join_first' && this.member) {
 				// The laptop slept too long: come back quietly with a new session. Not as a visitor, if somebody took this person out meanwhile.
 				if (await this.arrive().catch(() => null) === false) { this.admitted = false; this.shut = true; this.sid = ''; keep(this.token, null) }
-			} else if (key === 'join_first' && boot().uid && !this.came.invite) {
-				// The laptop slept too long: come back quietly with a new session.
-				await this.open().catch(() => {})
+			} else if (key === 'join_first' && boot().uid && !this.came.invite && this.admitted) {
+				// The laptop slept too long: come back quietly with a new session. Whoever was sent away at the door does not knock again by themselves.
+				await this.open(this.came.name, this.came.password).catch((e) => { if (e instanceof ApiError && ['bad_password', 'not_found', 'name_missing'].includes(e.key)) { this.admitted = false; this.shut = true; this.sid = '' } })
 			} else if (key === 'join_first' && this.admitted) {
 				// A visitor comes back the same way only while the invitation stands.
 				const { name, invite } = this.came, known = invite && await call('POST', `/r/${this.token}/info`, { invite }).then((i) => !!i.known, () => null)

@@ -1,6 +1,9 @@
 export interface Heard { id?: number, body: string, lang: string }
 export interface Piece { sound: Blob, at: number, seconds: number, draft: boolean, lang: string }
 
+/** A request that never answers must not hold up what comes after it. */
+export const soon = <T>(p: Promise<T>, ms: number) => new Promise<T>((ok, no) => { const i = setTimeout(() => no(new Error('late')), ms); p.then(ok, no).finally(() => clearTimeout(i)) })
+
 /**
  * Cuts the own microphone into stretches of speech and hands them over to be written down.
  * While somebody is still speaking, the beginning of the sentence is already sent along, so the captions grow with it.
@@ -52,7 +55,7 @@ export class Scribe {
 	private draft(seconds: number) {
 		const n = this.n, t0 = this.now()
 		this.drafting = true; this.known = this.voiced
-		this.send({ sound: new Blob(this.chunks, { type: this.type }), at: Math.floor(this.first), seconds: Math.ceil(seconds), draft: true, lang: this.lang })
+		soon(this.send({ sound: new Blob(this.chunks, { type: this.type }), at: Math.floor(this.first), seconds: Math.ceil(seconds), draft: true, lang: this.lang }), 15000)
 			.then((h) => { this.took = this.now() - t0; if (n === this.n && h.body) this.show(n, h, false) }).catch(() => { this.drafted = this.now() + 4 })
 			.finally(() => { this.drafting = false; this.drafted = Math.max(this.drafted, this.now()) })
 	}
@@ -76,7 +79,15 @@ export class Scribe {
 			if (done || !speech || !chunks.length) return
 			done = true
 			const piece = { sound: new Blob(chunks, { type: this.type }), at: Math.floor(at), seconds, draft: false, lang }
-			const p = this.send(piece).catch((e) => { if (e?.status && e.status < 500) throw e; return new Promise((ok) => setTimeout(ok, 2000)).then(() => this.send(piece)) }) // the network was gone for a moment
+			// The network may be gone for a while. The server knows a piece it has already, and where it belongs.
+			const again = async (until: number, pause = 2000): Promise<Heard> => {
+				try { return await soon(this.send(piece), 45000) } catch (e: any) {
+					if ((e?.status && e.status < 500) || Date.now() > until) throw e
+					await new Promise<void>((ok) => { const go = () => { clearTimeout(i); removeEventListener('online', go); ok() }, i = setTimeout(go, pause); addEventListener('online', go) })
+					return again(until, Math.min(10000, pause * 1.6))
+				}
+			}
+			const p = again(Date.now() + 60000)
 				.then((h) => this.show(n, h, true)).catch(() => this.show(n, { body: '', lang: '' }, true)) // a lost piece must not disturb the call
 			this.sending.add(p); p.finally(() => this.sending.delete(p))
 		}

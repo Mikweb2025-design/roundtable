@@ -1,6 +1,6 @@
 import { hueOf, initials } from '../logic'
 import { clock, day, root, t, time } from '../nc'
-import { ApiError, call as post } from '../room'
+import { ApiError, call as post, carry, within } from '../room'
 import type { Moment } from '../types'
 import type { Call } from './call'
 import { kind, type Show } from './capable'
@@ -11,6 +11,8 @@ const W = 1280, H = 720, PAD = 24, TOP = 72, GAP = 14
 const RATES = [25, 15, 10, 5]
 /** What waits for the network may take this much memory; after that the film pauses until the line is back. */
 const HOLD = 96 * 1024 * 1024
+/** Small parts arrive also over a thin line, and little is sent again when it breaks. */
+const PART = 1024 * 1024
 /** A very long meeting becomes several films, so that each can still be opened. */
 const LONG = 4 * 3600
 const GOLD = '#ffc65c', GLOW = '#ffdf9e', NIGHT = '#12142b'
@@ -42,11 +44,13 @@ class Reel {
 		this.rec = new MediaRecorder(stream, { mimeType: kind(), videoBitsPerSecond: 1_600_000, audioBitsPerSecond: 96_000, videoKeyFrameIntervalDuration: 5000 } as MediaRecorderOptions)
 		this.rec.ondataavailable = (e) => { if (e.data.size) { this.wait.push(e.data); this.held += e.data.size; this.wake() } }
 		this.rec.onerror = () => { this.over = true; this.wake(); this.onBad() }
+		this.tape.most = Math.min(this.tape.most, PART)
 		this.rec.start(3000)
 		this.sent = this.send()
 	}
 
-	private post(path: string, body?: FormData) { return post(`POST`, `/r/${this.call.conn.token}/tapes/${this.tape.id}${path}`, body, { ...this.call.conn.headers, 'X-RoundTable-Tape': this.tape.key }) }
+	private get head() { return { ...this.call.conn.headers, 'X-RoundTable-Tape': this.tape.key } }
+	private get way() { return `/r/${this.call.conn.token}/tapes/${this.tape.id}` }
 
 	private async send() {
 		let pause = 0, tries = 0
@@ -61,7 +65,7 @@ class Reel {
 			const part: Blob = this.part!, d = new FormData()
 			d.append('seq', String(this.seq)); d.append('file', part, 'part')
 			try {
-				const r = await Promise.race([this.post('', d), wait(120000).then(() => { throw new ApiError('offline', 0) })])
+				const r = await carry<{ over: boolean }>(this.way, d, this.head, () => {}, new AbortController().signal) // it gives up when nothing moves any more, not when it takes long
 				this.held -= part.size; this.part = null; this.seq++; pause = tries = 0
 				if (r.over) this.onBad()
 			} catch (e) {
@@ -91,7 +95,7 @@ class Reel {
 			if (this.bad && this.seq === 0) throw new ApiError(this.bad, 0)
 			// A large film takes the server a while. It finishes it also when nobody waits for the answer.
 			for (let i = 0; i < 4; i++) {
-				try { await this.post('/stop'); return } catch (e) { if (e instanceof ApiError && e.status >= 500 || e instanceof ApiError && e.status === 403) return; await wait(2000 * (i + 1)) }
+				try { await post('POST', this.way + '/stop', undefined, this.head, within(180000)); return } catch (e) { if (e instanceof ApiError && e.status >= 500 || e instanceof ApiError && e.status === 403) return; await wait(2000 * (i + 1)) }
 			}
 		})()
 	}
@@ -136,6 +140,8 @@ export class Film {
 	private renewing = false
 	/** Earlier parts that are still on their way. */
 	private rest: Promise<unknown>[] = []
+	/** The end of an earlier part did not get there. */
+	private torn = false
 	/** Told when the film ends by itself. */
 	onEnd: () => void = () => {}
 
@@ -172,11 +178,13 @@ export class Film {
 		this.born = performance.now(); this.wire()
 		if (!this.last) { this.last = performance.now(); this.off.push(ticker(1000 / RATES[0], () => this.tick())) }
 		this.paint(0); this.show()
-		this.reel = new Reel(this.call, this.stream, tape!, () => this.trouble())
+		const reel: Reel = new Reel(this.call, this.stream, tape!, () => this.trouble(reel))
+		this.reel = reel
 	}
 
-	private trouble() {
-		const why = this.reel?.bad
+	private trouble(reel: Reel) {
+		const why = reel.bad
+		if (reel !== this.reel) { this.torn ||= !!why; return } // an earlier part: the one that runs now is not concerned
 		// The server has closed this one, for instance because nothing came for a long time: begin a new one.
 		if (why === 'tape_over' || why === 'tape_gap') this.renew(); else this.onEnd()
 	}
@@ -201,7 +209,7 @@ export class Film {
 			const guard = (e: BeforeUnloadEvent) => { e.preventDefault() }
 			addEventListener('beforeunload', guard)
 			this.free()
-			return (async () => { try { await Promise.all([done, ...this.rest]); return !reel?.bad } catch (e) { console.error('roundtable: recording', e); return false } finally { removeEventListener('beforeunload', guard) } })()
+			return (async () => { try { await Promise.all([done, ...this.rest]); return !reel?.bad && !this.torn } catch (e) { console.error('roundtable: recording', e); return false } finally { removeEventListener('beforeunload', guard) } })()
 		})()
 	}
 

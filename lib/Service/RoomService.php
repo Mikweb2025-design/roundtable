@@ -269,7 +269,7 @@ class RoomService {
 	public function takers(array $room): array {
 		$out = $this->memberIds($room);
 		// Closed to visitors is closed to them here, too; and those who only watched a broadcast are its audience.
-		foreach ($room['guests'] === 1 ? $this->db->all('rtv_guests', ['room_id' => $room['id']] + ($room['cast_on'] > 0 ? ['speaks' => 1] : []), 'id', false, 200) : [] as $g) {
+		foreach ($room['guests'] === 1 ? $this->db->all('rtv_guests', ['room_id' => $room['id']] + ($room['cast_on'] > 0 ? ['speaks' => ['>', 0]] : []), 'id', false, 200) : [] as $g) {
 			if ($g['rsvp'] === 'yes' || ($g['seen_at'] > 0 && $g['rsvp'] !== 'no')) {
 				$out[] = $g['actor'];
 			}

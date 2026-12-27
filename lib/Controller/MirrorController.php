@@ -53,10 +53,12 @@ class MirrorController extends Base {
 		});
 	}
 
-	#[NoAdminRequired]
+	#[PublicPage]
+	#[AnonRateLimit(limit: 20, period: 60)]
+	#[UserRateLimit(limit: 30, period: 60)]
 	public function turn(string $token, int $id): JSONResponse {
 		return $this->answer(function () use ($token, $id): void {
-			[$room, $me] = $this->access->member($token);
+			[$room, $me] = $this->access->enter($token);
 			$this->mirrors->turn($room, $this->call($room), $me, $id);
 		});
 	}

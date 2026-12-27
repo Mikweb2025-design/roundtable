@@ -37,6 +37,9 @@ class MeetingService {
 	) {
 	}
 
+	/** A livestream waits so long for whoever speaks: they may only have loaded the page again. */
+	private const EMPTY_STAGE = 90;
+
 	// ------------------------------------------------------------------ calls
 
 	public function call(array $room): ?array {
@@ -47,7 +50,7 @@ class MeetingService {
 		$call = $this->db->one('rtv_calls', ['room_id' => $room['id'], 'ended_at' => 0]); // two may begin at the same moment
 		if ($call === null) {
 			$last = $this->db->one('rtv_calls', ['room_id' => $room['id']], 'id', true);
-			$call = ['room_id' => $room['id'], 'started_at' => time(), 'ended_at' => 0, 'starter' => $actor->id, 'starter_name' => $actor->name, 'people' => '[]', 'minutes_file' => 0];
+			$call = ['room_id' => $room['id'], 'started_at' => time(), 'ended_at' => 0, 'starter' => $actor->id, 'starter_name' => $actor->name, 'people' => '[]', 'minutes_file' => 0, 'empty_at' => 0];
 			$call['id'] = $this->db->insert('rtv_calls', $call);
 			$first = $this->db->one('rtv_calls', ['room_id' => $room['id'], 'ended_at' => 0], 'id') ?? $call;
 			$mine = $first['id'] === $call['id'];
@@ -79,6 +82,9 @@ class MeetingService {
 			}
 			usleep(random_int(1000, 9000)); // several come in at once, and nobody may be missing in the notes
 		}
+		if (($call['empty_at'] ?? 0) > 0) {
+			$this->db->update('rtv_calls', ['empty_at' => 0], ['id' => $call['id']]);
+		}
 		if ($actor->isMember()) {
 			$this->notifier->withdraw($room, 'room', '', $actor->uid);
 			$this->notifier->withdraw($room, 'horn', '', $actor->uid);
@@ -103,12 +109,12 @@ class MeetingService {
 		$this->notifier->send(array_diff($this->rooms->memberIds($room), $here, [$actor->id]), 'call', $room, ['by' => $actor->uid ?? '', 'byName' => $actor->name]);
 	}
 
-	public function leftCall(array $room, string $actorId, int $at = 0): void {
+	public function leftCall(array $room, string $actorId, int $at = 0, bool $lost = false): void {
 		// With another device they may still be in it.
 		if ($this->db->count('rtv_sessions', ['actor' => $actorId, 'in_call' => 1, 'seen_at' => ['>', time() - RoomService::SESSION_TTL]]) === 0) {
 			$this->freeStatus($actorId);
 		}
-		$this->endIfEmpty($room, $at);
+		$this->endIfEmpty($room, $at, $lost);
 		$this->db->bump($room['id']);
 	}
 
@@ -191,17 +197,36 @@ class MeetingService {
 			$in = array_filter($old, fn ($s) => $s['in_call'] === 1);
 			$at = $in ? max(array_column($in, 'seen_at')) : 0;
 			foreach ($in as $s) {
-				$this->leftCall($room, $s['actor'], $at);
+				$this->leftCall($room, $s['actor'], $at, true);
 			}
 		}
-		$this->endIfEmpty($room);
+		$this->endIfEmpty($room, 0, true);
 	}
 
-	private function endIfEmpty(array $room, int $at = 0): void {
+	/** @param bool $lost nobody hung up, the last one on stage is only not heard of any more */
+	private function endIfEmpty(array $room, int $at = 0, bool $lost = false): void {
 		$call = $this->call($room);
-		if ($call !== null && $call['started_at'] < time() - 5 && !$this->cast->stage($room, $this->db->all('rtv_sessions', ['room_id' => $room['id'], 'in_call' => 1]))) {
-			$this->endCall($room, $call, $at);
+		if ($call === null || $call['started_at'] >= time() - 5) {
+			return;
 		}
+		$here = $this->db->all('rtv_sessions', ['room_id' => $room['id'], 'in_call' => 1]);
+		if ($this->cast->stage($room, $here)) {
+			if ($call['empty_at'] > 0) {
+				$this->db->update('rtv_calls', ['empty_at' => 0], ['id' => $call['id']]);
+			}
+			return;
+		}
+		if ($lost && $here && $this->cast->on($room) && $this->cast->live($room)) { // the audience is still there
+			if ($call['empty_at'] === 0) {
+				$this->db->update('rtv_calls', ['empty_at' => time()], ['id' => $call['id'], 'empty_at' => 0]);
+				return;
+			}
+			if ($call['empty_at'] > time() - self::EMPTY_STAGE) {
+				return;
+			}
+			$at = $call['empty_at'];
+		}
+		$this->endCall($room, $call, $at);
 	}
 
 	public function endCall(array $room, array $call, int $at = 0): void {

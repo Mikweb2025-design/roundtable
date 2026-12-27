@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.33.2
+Security
+- Visitors could read the beginning of older messages by answering them. Now they can only answer what they are shown
+
+Recordings
+- They also arrive over a thin line: small parts, and patience as long as something moves. Before, a recording could stop without a word
+- Nothing is missing at the end any more when a new recording begins, another room is opened or the window is closed while the last one is still on its way
+- Meetings of more than four hours go on in a second film without a gap
+
+Livestream
+- Whoever is alone on stage may load the page again: the stream waits 90 seconds for them instead of ending for the whole audience
+- Whoever talked when a meeting became a livestream keeps the word after a lost connection
+- “Back to the audience” holds for all windows of a person, and only one question is on the screen, also with two moderators
+
+Calls
+- A sentence said while the network was away is written down later instead of getting lost; a request that never answers no longer blocks captions and translations
+- The mirror ends on time also when everybody has put it aside, counts what they had begun to write, and says when too few took part
+- Ravens also tell about decisions that came out of a mirror
+- Visitors can end a joust when the person who opened it has left
+
+Door
+- Whoever was not let in no longer knocks again by themselves
+- After a long sleep people come back into a room with a password, without wrong attempts
+- One failed request at the door no longer leaves a waiting sign for ever
+- A message planned for later is listed also when the line dropped right afterwards
+
 ## 0.33.1
 Messages
 - What is stored counts as done, even when the line drops right afterwards: “send later”, questions and topics are no longer made twice, and a reaction does not jump back

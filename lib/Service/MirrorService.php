@@ -23,7 +23,18 @@ class MirrorService {
 		private RiteService $rites,
 		private Ai $ai,
 		private LoggerInterface $logger,
+		private RavenService $ravens,
 	) {
+	}
+
+	/** @var list<array{0:string,1:string,2:string}> decisions that came out of a mirror, for the ravens */
+	private array $news = [];
+
+	/** Only when all of it is stored: what a raven does must not undo it. */
+	private function cry(array $room): void {
+		foreach (array_splice($this->news, 0) as $n) {
+			$this->ravens->decided($room, ...$n);
+		}
 	}
 
 	private function running(array $call, int $id): array {
@@ -141,6 +152,7 @@ class MirrorService {
 				$this->finish($room, $call, $this->db->one('rtv_mirrors', ['id' => $id]));
 			}
 		});
+		$this->cry($room);
 		$this->db->bump($room['id']);
 	}
 
@@ -223,6 +235,7 @@ class MirrorService {
 				$this->finish($room, $call, $this->db->one('rtv_mirrors', ['id' => $id]));
 			}
 		});
+		$this->cry($room);
 		$this->db->bump($room['id']);
 	}
 
@@ -239,6 +252,7 @@ class MirrorService {
 		$this->locked($id, function (array $m) use ($room, $call, $same): void {
 			$this->finish($room, $call, $m, !$same);
 		});
+		$this->cry($room);
 		$this->db->bump($room['id']);
 	}
 
@@ -269,8 +283,10 @@ class MirrorService {
 		$sealing = (int)($this->db->one('rtv_calls', ['id' => $call['id']])['sealing'] ?? 0); // nobody's yes may move to other words
 		if ($old !== null && $clear !== '' && $old['sealed'] === 0 && $sealing !== $old['id']) {
 			$this->db->update('rtv_moments', ['body' => mb_substr($full, 0, 2000), 'actor' => $m['actor'], 'actor_name' => $m['actor_name']], ['id' => $old['id'], 'sealed' => 0]);
+			$this->news[] = [$m['actor'], $m['actor_name'], $full];
 		} elseif ($m['moment_id'] > 0 ? $old !== null && $clear !== '' : $clear !== '' || (!$broken && !$open)) { // deleted meanwhile: it stays deleted
 			$this->note($room, $call, $m, 'decision', $clear !== '' ? $full : (string)$m['body']);
+			$this->news[] = [$m['actor'], $m['actor_name'], $clear !== '' ? $full : (string)$m['body']];
 		}
 		foreach ($open as $c) {
 			$this->note($room, $call, $m, 'question', ($c['what'] !== '' ? $c['what'] . ': ' : '') . implode(' / ', array_column($c['versions'], 'says')));

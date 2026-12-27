@@ -11,6 +11,8 @@ use OCA\RoundTable\Exception\Refused;
 
 /** A livestream: a few people on stage, everybody else watches. Decides who may be seen and heard, and which question is shown. */
 class CastService {
+	/** Speaks because they did so when the meeting became a livestream, not because they were chosen for it. */
+	private const KEPT = 3;
 	public const STATES = ['wait', 'open', 'live', 'done', 'no'];
 	private const SEATS = 300;
 
@@ -33,7 +35,7 @@ class CastService {
 	public function hosts(array $room): array {
 		$out = [];
 		foreach ($this->db->people($room['id']) as $m) {
-			if ($m['role'] !== 'member' || $m['speaks'] === 1) {
+			if ($m['role'] !== 'member' || $m['speaks'] > 0) {
 				$out[$m['uid']] = true;
 			}
 		}
@@ -99,10 +101,17 @@ class CastService {
 				$l = json_decode($s['live'], true) ?: [];
 				if ($s['in_call'] === 1 && $s['admitted'] === 1 && (!empty($l['mic']) || !empty($l['cam']) || !empty($l['screen']))) {
 					$this->db->update('rtv_sessions', ['speaks' => 1], ['id' => $s['id']]);
+					// Also when they come back under a new session.
+					$this->db->update('rtv_members', ['speaks' => self::KEPT], ['room_id' => $room['id'], 'uid' => $s['actor'], 'speaks' => 0]);
+					if ($s['invite_id'] > 0) {
+						$this->db->update('rtv_guests', ['speaks' => self::KEPT], ['id' => $s['invite_id'], 'speaks' => 0]);
+					}
 				}
 			}
 		} else {
 			$this->db->update('rtv_sessions', ['speaks' => 0], ['room_id' => $room['id']]);
+			$this->db->update('rtv_members', ['speaks' => 0], ['room_id' => $room['id'], 'speaks' => self::KEPT]);
+			$this->db->update('rtv_guests', ['speaks' => 0], ['room_id' => $room['id'], 'speaks' => self::KEPT]);
 		}
 		$this->db->update('rtv_rooms', ['cast_on' => (int)$on], ['id' => $room['id']]);
 		$this->db->bump($room['id']);
@@ -110,7 +119,7 @@ class CastService {
 
 	/**
 	 * A moderator invites, the invited person decides; nobody is put on stage without a yes.
-	 * @return array{0:array,1:bool} the session, and whether it may be seen and heard from now on
+	 * @return array{0:array,1:bool,2:bool,3:list<string>} the session, whether it may be seen and heard from now on, whether it was before, and all windows this holds for
 	 */
 	public function move(array $room, Actor $me, string $sid, bool $on): array {
 		if (!$this->on($room)) {
@@ -118,6 +127,7 @@ class CastService {
 		}
 		$s = $this->db->one('rtv_sessions', ['room_id' => $room['id'], 'sid' => $sid, 'admitted' => 1]) ?? throw new Refused('not_found', 404);
 		$own = $me->session !== null && $me->session['id'] === $s['id'];
+		$was = $this->onStage($room, $s['actor'], $s);
 		$member = $this->db->one('rtv_members', ['room_id' => $room['id'], 'uid' => $s['actor']]);
 		if ($member !== null && $member['role'] !== 'member') {
 			throw new Refused('not_yours'); // whoever runs the room always speaks
@@ -141,8 +151,13 @@ class CastService {
 		if ($member !== null && $speaks !== 2) {
 			$this->db->update('rtv_members', ['speaks' => $speaks], ['id' => $member['id']]); // stays so after a lost connection
 		}
+		$sids = [$s['sid']];
+		if ($speaks === 0) { // with every window they have open, or they would still be heard from the other one
+			$sids = array_column($this->db->all('rtv_sessions', ['room_id' => $room['id'], 'actor' => $s['actor']]), 'sid');
+			$this->db->update('rtv_sessions', ['speaks' => 0], ['room_id' => $room['id'], 'actor' => $s['actor']]);
+		}
 		$this->db->bump($room['id']);
-		return [$s, $speaks === 1];
+		return [$s, $speaks === 1, $was, $sids];
 	}
 
 	public function ask(array $room, Actor $me, int $callId, string $body, bool $anon): int {
@@ -171,11 +186,14 @@ class CastService {
 		if (!in_array($state, self::STATES, true)) {
 			throw new Refused('empty', 400);
 		}
-		if ($state === 'live') {
-			// One question at a time stands on the stage.
-			$this->db->update('rtv_asks', ['state' => 'done', 'updated_at' => time()], ['room_id' => $ask['room_id'], 'call_id' => $ask['call_id'], 'state' => 'live']);
-		}
-		$this->db->update('rtv_asks', ['state' => $state, 'updated_at' => time()], ['id' => $ask['id']]);
+		$this->db->transaction(function () use ($ask, $state): void {
+			if ($state === 'live') {
+				// One question at a time stands on the stage, also when two moderators choose in the same moment.
+				$this->db->update('rtv_rooms', ['id' => $ask['room_id']], ['id' => $ask['room_id']]);
+				$this->db->update('rtv_asks', ['state' => 'done', 'updated_at' => time()], ['room_id' => $ask['room_id'], 'call_id' => $ask['call_id'], 'state' => 'live']);
+			}
+			$this->db->update('rtv_asks', ['state' => $state, 'updated_at' => time()], ['id' => $ask['id']]);
+		});
 	}
 
 	/** Questions sent in before the beginning belong to the call that begins now. */

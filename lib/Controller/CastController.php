@@ -100,17 +100,19 @@ class CastController extends Base {
 	public function stage(string $token, string $sid = '', bool $on = true): JSONResponse {
 		return $this->answer(function () use ($token, $sid, $on): void {
 			[$room, $me] = $this->access->enter($token, false, true);
-			[$s, $may] = $this->cast->move($room, $me, $sid, $on);
+			[$s, $may, $was, $sids] = $this->cast->move($room, $me, $sid, $on);
 			if ($s['in_call'] === 1 && $may) {
 				$this->meetings->enterCall($room, $this->actor($room, $s));
-			} elseif ($s['in_call'] === 1 && $s['speaks'] === 1) {
+			} elseif ($s['in_call'] === 1 && $was) {
 				$this->meetings->freeStatus($s['actor']);
 			}
 			try {
 				$place = $this->media->place($room['token'], $s['grp']);
-				$this->media->permit($place, $sid, $may);
+				foreach ($sids as $one) {
+					$this->media->permit($place, $one, $may);
+				}
 				if (!$may && !$this->cast->live($room)) {
-					$this->media->parted($place, $sid); // behind the curtain there is no audience
+					$this->media->parted($place, ...$sids); // behind the curtain there is no audience
 				}
 			} catch (\Exception $e) {
 				// The browser asks for its rights again when it changes places; this only takes them away sooner.

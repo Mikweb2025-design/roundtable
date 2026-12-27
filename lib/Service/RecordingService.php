@@ -32,6 +32,8 @@ class RecordingService {
 	private const GONE = 1800;
 	/** The same when the meeting is over; what waited for the network still gets a while. */
 	private const AFTER = 180;
+	/** Whoever recorded has stopped, left or begun anew: the end of the film may still be on the road. Every part that arrives starts this again. */
+	private const TAIL = 90;
 	private const KEEP = 7 * 86400;
 
 	public function __construct(
@@ -72,7 +74,7 @@ class RecordingService {
 
 	private function ripe(array $t, int $running): bool {
 		$quiet = time() - $t['seen_at'];
-		return $t['state'] === 'due' ? $quiet > 60 * min(30, $t['tries']) : $t['state'] === 'on' && $quiet > ($t['call_id'] === $running ? self::GONE : self::AFTER);
+		return $t['state'] === 'due' ? $quiet > ($t['tries'] > 0 ? 60 * min(30, $t['tries']) : self::TAIL) : $t['state'] === 'on' && $quiet > ($t['call_id'] === $running ? self::GONE : self::AFTER);
 	}
 
 	/** @return array{id:int,key:string,most:int,now:int} */
@@ -86,9 +88,9 @@ class RecordingService {
 		}
 		$mine = $this->db->all('rtv_tapes', ['uid' => (string)$me->uid, 'state' => ['on', 'due', 'closing']]);
 		foreach ($mine as $t) {
-			// The same window begins anew: what it had before is complete.
+			// The same window begins anew: of what it had before only the end is still coming.
 			if ($t['state'] === 'on' && $t['sid'] === $s['sid']) {
-				$this->db->update('rtv_tapes', ['state' => 'due'], ['id' => $t['id'], 'state' => 'on']);
+				$this->db->update('rtv_tapes', ['state' => 'due', 'seen_at' => time()], ['id' => $t['id'], 'state' => 'on']);
 			}
 		}
 		if (count($mine) >= 12) {
@@ -134,7 +136,7 @@ class RecordingService {
 	 */
 	public function append(array $room, Actor $me, int $id, string $key, int $seq, array $up): array {
 		$t = $this->mine($room, $me, $id, $key);
-		if ($t['state'] !== 'on') {
+		if (!in_array($t['state'], ['on', 'due'], true)) {
 			throw new Refused('tape_over', 410);
 		}
 		if ($seq < $t['parts']) {
@@ -163,7 +165,7 @@ class RecordingService {
 		$dir->newFile((string)$seq, $data);
 		// The same person may have come back under a new session while the film went on.
 		$set = ['parts' => $seq + 1, 'bytes' => $t['bytes'] + $size, 'seen_at' => time(), 'kind' => $kind] + ($me->session !== null ? ['sid' => $me->session['sid']] : []);
-		if ($this->db->update('rtv_tapes', $set, ['id' => $id, 'state' => 'on', 'parts' => $seq]) !== 1) {
+		if ($this->db->update('rtv_tapes', $set, ['id' => $id, 'state' => ['on', 'due'], 'parts' => $seq]) !== 1) {
 			throw new Refused('tape_gap', 409);
 		}
 		$others = array_filter($this->db->all('rtv_tapes', ['call_id' => $t['call_id'], 'state' => 'on', 'auto' => 1]), fn ($o) => $o['id'] < $id ? $this->alive($o) : $o['id'] > $id && $this->alive($o) && !$this->alive($t));
@@ -181,7 +183,7 @@ class RecordingService {
 
 	/** Its window was closed: whatever is still on the road gets a moment, then somebody else takes over. */
 	public function parted(string $sid): void {
-		$this->db->update('rtv_tapes', ['seen_at' => time() - self::GONE + 15], ['sid' => $sid, 'state' => 'on']);
+		$this->db->update('rtv_tapes', ['state' => 'due', 'seen_at' => time()], ['sid' => $sid, 'state' => 'on']);
 	}
 
 	/** A moderator does not want this call to be recorded by itself, or does again. */

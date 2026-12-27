@@ -142,7 +142,7 @@ class RoomController extends Base {
 			$admitted = $member || $guest !== null || ($room['lobby'] !== 1 && $invite === ''); // whose invitation is gone has to knock
 			$this->db->insert('rtv_sessions', ['room_id' => $room['id'], 'sid' => $sid, 'key_hash' => hash('sha256', $key),
 				'actor' => $user !== null ? $user->getUID() : ($guest['actor'] ?? 'guest:' . strtolower($this->random->generate(16, ISecureRandom::CHAR_ALPHANUMERIC))),
-				'actor_name' => $name, 'invite_id' => $guest['id'] ?? 0, 'speaks' => $guest['speaks'] ?? 0, 'in_call' => 0, 'admitted' => (int)$admitted, 'live' => '', 'joined_at' => time(), 'seen_at' => time()]);
+				'actor_name' => $name, 'invite_id' => $guest['id'] ?? 0, 'speaks' => (int)(($guest['speaks'] ?? 0) > 0), 'in_call' => 0, 'admitted' => (int)$admitted, 'live' => '', 'joined_at' => time(), 'seen_at' => time()]);
 			if ($guest !== null) {
 				$this->db->update('rtv_guests', ['seen_at' => time()] + ($guest['guest_name'] === '' ? ['guest_name' => $name] : []), ['id' => $guest['id']]);
 			}
@@ -173,7 +173,7 @@ class RoomController extends Base {
 					Db::$moved[$room['id']] = true;
 				}
 				if ($s['in_call'] === 1) {
-					$this->meetings->leftCall($room, $s['actor']);
+					$this->meetings->leftCall($room, $s['actor'], 0, true); // the page closes; it may be there again in a moment
 				}
 			}
 		});
@@ -438,8 +438,8 @@ class RoomController extends Base {
 			if ($body === '') {
 				throw new Refused('empty', 400);
 			}
-			if ($replyTo > 0) {
-				$this->access->owned('rtv_messages', $replyTo, $room);
+			foreach (array_filter([$replyTo, $thread], fn ($n) => $n > 0) as $to) { // the answer brings the beginning of what it answers along
+				$this->access->reads($room, $me, $this->access->owned('rtv_messages', $to, $room));
 			}
 			$id = $this->chat->say($room, $me, 'text', $body, ($seal !== '' ? ['seal' => $seal] : []) + ($quiet && $me->isMember() ? ['quiet' => true] : []), $replyTo, $thread);
 			return $this->rooms->views([$this->db->one('rtv_messages', ['id' => $id])])[0];

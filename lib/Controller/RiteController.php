@@ -160,18 +160,18 @@ class RiteController extends Base {
 		});
 	}
 
-	#[NoAdminRequired]
+	#[PublicPage]
 	public function ride(string $token, int $id, string $state = ''): JSONResponse {
 		return $this->answer(function () use ($token, $id, $state): void {
-			[$room, $me] = $this->access->member($token);
+			[$room, $me] = $this->access->enter($token);
 			$this->jousts->next($room, $this->call($room), $me, $id, $state);
 		});
 	}
 
-	#[NoAdminRequired]
+	#[PublicPage]
 	public function drop(string $token, int $id): JSONResponse {
 		return $this->answer(function () use ($token, $id): void {
-			[$room, $me] = $this->access->member($token);
+			[$room, $me] = $this->access->enter($token);
 			$this->jousts->drop($room, $this->call($room), $me, $id);
 		});
 	}

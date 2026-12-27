@@ -4,9 +4,9 @@ import { still, surface } from './gl'
 import { useKeys } from './keys'
 import type { Call } from './media/call'
 import { n, t } from './nc'
-import type { RoomConn } from './room'
+import { ApiError, type RoomConn } from './room'
 import type { Mirror, Session, State } from './types'
-import { attempt, Avatar, focus, Icon } from './ui'
+import { attempt, Avatar, explain, focus, Icon, toast } from './ui'
 
 /* The mirror: everybody writes down unseen what was agreed. It shows whether all of them mean the same, one piece of glass for each. */
 const MOST = 10
@@ -163,18 +163,9 @@ export function MirrorAsk({ s, conn, call, all, close }: { s: State, conn: RoomC
 /** What is typed but not sent yet, for each mirror: it survives being put aside. */
 const drafts = new Map<number, string>()
 function Write({ m, conn, here }: { m: Mirror, conn: RoomConn, here: number }) {
-	const [text, setText] = useState(drafts.get(m.id) ?? m.mine ?? ''), [busy, setBusy] = useState(false), [left, setLeft] = useState(() => Math.max(0, Math.ceil(m.endsAt - conn.now()))), draft = useRef(''), sent = useRef(m.mine ?? ''), turned = useRef(false); draft.current = text.trim(); drafts.set(m.id, text)
+	const [text, setText] = useState(drafts.get(m.id) ?? m.mine ?? ''), [busy, setBusy] = useState(false), [left, setLeft] = useState(() => Math.max(0, Math.ceil(m.endsAt - conn.now()))), draft = useRef(''), sent = useRef(m.mine ?? ''); draft.current = text.trim(); drafts.set(m.id, text)
 	const put = async () => { const x = draft.current; if (!x || busy) return; setBusy(true); if (await attempt(() => conn.act('POST', `/mirror/${m.id}`, { text: x }))) sent.current = x; setBusy(false) }
-	useEffect(() => {
-		let ended = false; const lag = 1500 + Math.random() * 2500
-		const i = setInterval(() => {
-			const l = m.endsAt - conn.now(); setLeft(Math.max(0, Math.ceil(l)))
-			if (l <= 0 && !ended) { // what stands there when the time is over counts
-				ended = true; const late = draft.current && draft.current !== sent.current ? conn.act('POST', `/mirror/${m.id}`, { text: draft.current }).catch(() => {}) : null
-				if (conn.member) void Promise.resolve(late).then(() => setTimeout(() => { if (!turned.current) { turned.current = true; void conn.act('POST', `/mirror/${m.id}/turn`).catch(() => conn.refresh().catch(() => {})).then(() => setTimeout(() => { turned.current = false; ended = false }, 5000)) } }, lag))
-			}
-		}, 250); return () => clearInterval(i)
-	}, [m.id, m.endsAt])
+	useEffect(() => { const i = setInterval(() => setLeft(Math.max(0, Math.ceil(m.endsAt - conn.now()))), 250); return () => clearInterval(i) }, [m.id, m.endsAt])
 	const done = m.mine !== null && draft.current === sent.current
 	return <><p class="tip">{t('Write what you understood: who does what, and by when. Nobody sees it before all are done.')}</p>
 		<form class="mine" onSubmit={(e) => { e.preventDefault(); void put() }}><textarea ref={coarse() ? undefined : focus as any} rows={3} dir="auto" enterkeyhint="send" value={text} maxLength={400} placeholder={t('We agreed that …')} aria-label={t('What did you understand?')} onInput={(e) => setText(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); void put() } }} />
@@ -198,6 +189,24 @@ export function MirrorRite({ s, conn, call, all, group, away, setAway }: { s: St
 	const live = !!m && m.state !== 'whole' && m.state !== 'broken'; if (m && live) saw.current = m.id
 	const table = useMemo(() => seated(all), [all]), open = !!m && m.shards.length > 0, seats = useMemo(() => (open ? m!.shards.map((x) => ({ ...x, sid: table.find((p) => p.id === x.id)?.sid ?? '' })) : table), [open, m?.shards, table])
 	useEffect(() => { if (m?.state !== 'read') return; const i = setInterval(() => { void (conn.member && conn.now() - m.endsAt > 62 ? conn.act('POST', `/mirror/${m.id}/turn`).catch(() => {}) : conn.refresh()) }, 9000); return () => clearInterval(i) }, [m?.state, m?.id])
+	const now = useRef({ m, group }); now.current = { m, group }
+	// The time runs out also for those who have put it aside: what they had begun to write counts, and nobody waits for them for ever.
+	useEffect(() => {
+		if (m?.state !== 'write') return
+		let on = true, i = 0
+		const turn = async () => { await conn.act('POST', `/mirror/${m.id}/turn`).catch(() => conn.refresh().catch(() => {})); if (on) i = window.setTimeout(turn, 6000) }
+		const over = async () => {
+			const text = (drafts.get(m.id) ?? '').trim(), mine = now.current.m?.mine ?? ''
+			if (text && text !== mine) await conn.act('POST', `/mirror/${m.id}`, { text }).catch(() => {})
+			if (on) i = window.setTimeout(turn, 1500 + Math.random() * 2500)
+		}
+		i = window.setTimeout(over, Math.max(0, m.endsAt - conn.now()) * 1000)
+		return () => {
+			on = false; clearTimeout(i)
+			// It is gone although the time was over: too few had written something.
+			setTimeout(() => { if (conn.state?.call && !conn.state.call.mirror && conn.now() >= m.endsAt && !now.current.group) toast(explain(new ApiError('mirror_few', 409))) }, 0)
+		}
+	}, [m?.id, m?.state, m?.endsAt])
 	const left = m?.cracks?.filter((c) => c.right < 0).length ?? 0
 	useEffect(() => { const k = m ? m.id + m.state : ''; if (old.current && old.current !== k && m && !group && away !== m.id) { if (m.state === 'open') cue('glass'); else if (m.state === 'whole') cue('whole') } old.current = k }, [m?.id, m?.state])
 	useEffect(() => { if (document.activeElement === document.body) root.current?.focus() }, [m?.state])
