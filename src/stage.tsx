@@ -291,6 +291,9 @@ const SIDE: string[] = ['chat', 'minutes', 'people', 'said', 'qs']
 export type Layout = 'grid' | 'focus' | 'table' | 'wall' | 'stars'
 const VIEWS = (): [Layout, string][] => [['grid', t('Everyone')], ['focus', t('Speaker')], ['table', t('Round table')], ['wall', t('Panorama')], ['stars', t('Constellation')]]
 const worldName: Record<World, () => string> = { dusk: () => t('Dusk'), aurora: () => t('Northern lights'), sea: () => t('Under the sea'), cosmos: () => t('Among the stars'), rain: () => t('Rain on the window') }
+/** Everybody starts at the round table; who picks another view keeps it on this device. */
+const savedView = (): Layout => { try { const v = localStorage.getItem('roundtable.view') as Layout; if (VIEWS().some(([k]) => k === v)) return v } catch { /* private window */ } return 'table' }
+const saveView = (v: Layout) => { try { localStorage.setItem('roundtable.view', v) } catch { /* private window */ } }
 export function Stage({ call, conn, s, mini, expand, leave }: { call: Call, conn: RoomConn, s: State, mini: boolean, expand: () => void, leave: (over?: boolean) => void }) {
 	const chair = useChair(call, conn.sessions.find((x) => x.sid === conn.sid)?.group ?? 0)
 	const merlin = useMerlin(call, conn, s, conn.sessions.find((x) => x.sid === conn.sid)?.group ?? 0)
@@ -300,7 +303,7 @@ export function Stage({ call, conn, s, mini, expand, leave }: { call: Call, conn
 	useEffect(() => { setAgain(false) }, [inGroup])
 	useNow(1000)
 	const now = conn.now()
-	const [layout, setLayout] = useState<Layout>('grid')
+	const [layout, setLayout] = useState<Layout>(savedView)
 	const [panel, setPanel] = useState<'' | 'chat' | 'minutes' | 'people' | 'said' | 'groups' | 'look' | 'qs'>('')
 	useEffect(() => { const x = document.querySelector<HTMLElement>('.rtv-ptabs [aria-selected=true]'), b = x?.parentElement; if (x && b) b.scrollLeft = x.offsetLeft - b.offsetLeft - (b.clientWidth - x.clientWidth) / 2 }, [panel]) // the chosen tab is never cut off
 	const [kind, setKind] = useState<Moment['kind'] | ''>(''), [ask, setAsk] = useState(false), [faces, setFaces] = useState(false), [more, setMore] = useState(false), [tab, setTab] = useState<Tab>('group'), [views, setViews] = useState(false)
@@ -522,7 +525,7 @@ export function Stage({ call, conn, s, mini, expand, leave }: { call: Call, conn
 			{moments.length > 0 && !panel && !kind && !merlin.hit && !finder.hit && !board.open && <div class={'rtv-last ' + moments[moments.length - 1].kind} key={moments[moments.length - 1].id}><Icon name={kindOf(moments[moments.length - 1].kind).icon} /><span><small>{kindOf(moments[moments.length - 1].kind).label}</small>{moments[moments.length - 1].body}{moments[moments.length - 1].kind === 'decision' && !moments[moments.length - 1].sealed && conn.member && !split && all.length > 1 && !s.call?.seal && <button class="rtv-btn s" onClick={() => attempt(() => conn.act('POST', '/seal', { id: moments[moments.length - 1].id }))}><Icon name="seal" />{t('Seal it together')}</button>}</span></div>}
 			{kind && <div class="rtv-mark"><button class="rtv-ib x" aria-label={t('Close')} onClick={() => setKind('')}><Icon name="x" /></button><Marker conn={conn} s={s} kind={kind} setKind={setKind} /></div>}
 			{faces && <div class="rtv-faces"><div class="em">{REACT.map((e) => <button key={e} onClick={() => call.react(e)}>{e}</button>)}</div>{all.length > 2 && <PulseAsk p={pulse} done={() => setFaces(false)} />}</div>}
-			{views && <Views views={VIEWS()} at={layout} pick={setLayout} world={world} setWorld={(w) => { setWorld(w); saveWorld(w) }} worldName={worldName} close={() => setViews(false)} also={[
+			{views && <Views views={VIEWS()} at={layout} pick={(v) => { setLayout(v); saveView(v) }} world={world} setWorld={(w) => { setWorld(w); saveWorld(w) }} worldName={worldName} close={() => setViews(false)} also={[
 				...(document.fullscreenEnabled ? [{ icon: 'focus', label: t('Full screen'), hint: '', run: () => { document.fullscreenElement ? document.exitFullscreen() : stage.current?.requestFullscreen().catch(() => {}) } }] : []),
 				canFloat() && { icon: 'float', label: t('Small window above everything'), hint: '', run: () => float.open() },
 				{ icon: 'small', label: t('Make it small'), hint: '', run: expand }]} />}

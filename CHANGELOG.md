@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.34.1
+- A call now opens at the round table for everybody. The view picked with the view button is remembered on each device.
+
 ## 0.34.0
 
 **Appointments: others book a time with you**
