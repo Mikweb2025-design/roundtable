@@ -93,7 +93,7 @@ class CalendarService {
 	 * @param list<array{email:string,name:string}> $attendees
 	 * @return array{0:string,1:string}|null calendar uri and object name
 	 */
-	public function create(string $uid, array $room, string $link, array $attendees): ?array {
+	public function create(string $uid, array $room, string $link, array $attendees, ?string $where = null): ?array {
 		$user = $this->users->get($uid);
 		$cal = $this->own($uid);
 		if ($user === null || $cal === null) {
@@ -107,7 +107,7 @@ class CalendarService {
 			'SUMMARY' => $room['name'],
 			'DTSTART' => (new DateTimeImmutable('@' . $room['starts_at']))->setTimezone($zone),
 			'DTEND' => (new DateTimeImmutable('@' . $room['ends_at']))->setTimezone($zone),
-			'LOCATION' => $link,
+			'LOCATION' => $where ?? $link,
 			'DESCRIPTION' => trim($room['about'] . "\n\n" . $join . ":\n" . $link),
 			'STATUS' => 'CONFIRMED',
 			'SEQUENCE' => 0,
@@ -438,6 +438,105 @@ class CalendarService {
 			$t = $t->modify($row > 2 ? '+1 hour' : '+30 minutes'); // whoever is away for days is not asked every half hour
 		}
 		return $found;
+	}
+
+	/**
+	 * When the host is not free, for appointments somebody from outside asks for. Only start and end leave this method.
+	 * Whatever goes wrong here ends the request: a calendar that can not be read is never an empty one.
+	 * @param list<string>|null $cals only these calendars of the host, null for all of their own
+	 * @return list<array{0:int,1:int}>
+	 */
+	public function busy(string $uid, int $from, int $to, ?array $cals = null, string $except = ''): array {
+		try {
+			$backend = Server::get(CalDavBackend::class);
+			$principal = $this->principal($uid);
+			$user = $this->users->get($uid);
+			$mine = array_filter([strtolower((string)$user?->getEMailAddress()), strtolower((string)$user?->getSystemEMailAddress())]);
+			try {
+				$zone = new DateTimeZone($this->config->getUserValue($uid, 'core', 'timezone', '') ?: $this->config->getSystemValueString('default_timezone', 'UTC'));
+			} catch (\Throwable) {
+				$zone = new DateTimeZone('UTC');
+			}
+			// A whole day is meant where the host is, which may be a day away from what the database compares.
+			$start = new DateTimeImmutable('@' . ($from - 86400));
+			$end = new DateTimeImmutable('@' . ($to + 86400));
+			$filter = ['name' => 'VCALENDAR', 'prop-filters' => [], 'is-not-defined' => false, 'time-range' => null, 'comp-filters' => [
+				['name' => 'VEVENT', 'comp-filters' => [], 'prop-filters' => [], 'is-not-defined' => false, 'time-range' => ['start' => $start, 'end' => $end]],
+			]];
+			$out = [];
+			foreach ($backend->getCalendarsForUser($principal) as $c) {
+				$own = ($c['{http://owncloud.org/ns}owner-principal'] ?? $principal) === $principal;
+				$chosen = $cals === null ? $own : in_array($c['uri'], $cals, true);
+				if (!$chosen || $c['uri'] === 'contact_birthdays' || !empty($c['{http://nextcloud.com/ns}deleted-at'])
+					|| ($c['{urn:ietf:params:xml:ns:caldav}schedule-calendar-transp'] ?? null)?->getValue() === 'transparent') {
+					continue;
+				}
+				$uris = $backend->calendarQuery($c['id'], $filter);
+				foreach (array_chunk($uris, 100) as $some) {
+					foreach ($backend->getMultipleCalendarObjects($c['id'], $some) as $o) {
+						$v = Reader::read($o['calendardata']);
+						if (!isset($v->VEVENT)) {
+							throw new \UnexpectedValueException('an event that can not be understood');
+						}
+						if ((string)$v->VEVENT->UID === $except) {
+							continue;
+						}
+						foreach ($v->expand($start, $end, $zone)->select('VEVENT') as $e) {
+							if (strtoupper((string)$e->STATUS) === 'CANCELLED' || strtoupper((string)$e->TRANSP) === 'TRANSPARENT') {
+								continue;
+							}
+							foreach ($e->select('ATTENDEE') as $a) {
+								if (strtoupper((string)($a['PARTSTAT'] ?? '')) === 'DECLINED' && in_array(preg_replace('/^mailto:/', '', strtolower((string)$a)), $mine, true)) {
+									continue 2;
+								}
+							}
+							$a = $e->DTSTART->getDateTime($zone)->getTimestamp();
+							if (isset($e->DTEND)) {
+								$b = $e->DTEND->getDateTime($zone)->getTimestamp();
+							} elseif (isset($e->DURATION)) {
+								$b = $e->DTSTART->getDateTime($zone)->add($e->DURATION->getDateInterval())->getTimestamp();
+							} else {
+								$b = $e->DTSTART->hasTime() ? $a : $a + 86400;
+							}
+							if ($b > $from && $a < $to && $b > $a) {
+								$out[] = [$a, $b];
+							}
+						}
+					}
+				}
+			}
+			return $out;
+		} catch (\Throwable $ex) {
+			$this->logger->warning('Round Table could not read the calendar for appointments', ['app' => 'roundtable', 'exception' => $ex]);
+			throw new \OCA\RoundTable\Exception\Refused('calendar_down', 503);
+		}
+	}
+
+	/** The calendars of one's own, to choose which of them count. @return list<array{uri:string,name:string,color:string}> */
+	public function calendars(string $uid): array {
+		$principal = $this->principal($uid);
+		$out = [];
+		foreach (Server::get(CalDavBackend::class)->getCalendarsForUser($principal) as $c) {
+			if ($c['uri'] !== 'contact_birthdays' && empty($c['{http://nextcloud.com/ns}deleted-at'])) {
+				$out[] = ['uri' => $c['uri'], 'name' => (string)($c['{DAV:}displayname'] ?? $c['uri']), 'color' => (string)($c['{http://apple.com/ns/ical/}calendar-color'] ?? '')];
+			}
+		}
+		return $out;
+	}
+
+	/** Whether there is a calendar of one's own that an appointment can be written into. */
+	public function writable(string $uid): bool {
+		return $this->own($uid) !== null;
+	}
+
+	/** Another time for the event, start and end together. */
+	public function move(array $room, int $start, int $end): bool {
+		return $this->edit($room, function ($e) use ($start, $end): void {
+			$zone = $e->DTSTART->getDateTime()->getTimezone();
+			unset($e->DURATION);
+			$e->DTSTART = (new DateTimeImmutable('@' . $start))->setTimezone($zone);
+			$e->DTEND = (new DateTimeImmutable('@' . $end))->setTimezone($zone);
+		});
 	}
 
 	/** Puts a task into the user's own task list. @return string|null object uri */

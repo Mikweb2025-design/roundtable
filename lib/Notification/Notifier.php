@@ -43,6 +43,9 @@ class Notifier implements INotifier {
 		if (in_array($n->getSubject(), ['asks', 'nudge', 'recall', 'well', 'message', 'mention'], true) && !empty($p['message']) && !$this->stands($n, $p)) {
 			throw new AlreadyProcessedException();
 		}
+		if (str_starts_with($n->getSubject(), 'book')) {
+			return $this->booking($n, $l, $p, $languageCode);
+		}
 		$room = (string)($p['room'] ?? '');
 		$link = $this->urls->linkToRouteAbsolute('roundtable.page.room', ['token' => $p['token'] ?? '']);
 		$by = (string)($p['by'] ?? '');
@@ -98,6 +101,27 @@ class Notifier implements INotifier {
 				$n->addParsedAction($a);
 			}
 		}
+		return $n;
+	}
+
+	/** About an appointment somebody from outside booked. */
+	private function booking(INotification $n, \OCP\IL10N $l, array $p, string $languageCode): INotification {
+		$who = (string)($p['client'] ?? '');
+		$zone = \OCP\Server::get(\OCP\IConfig::class)->getUserValue($n->getUser(), 'core', 'timezone', '') ?: 'UTC';
+		$when = \OCP\Server::get(\OCP\IDateTimeFormatter::class)->formatDateTime((int)($p['when'] ?? 0), 'medium', 'short', new \DateTimeZone($zone), $l);
+		$subject = match ($n->getSubject()) {
+			'bookNew' => $l->t('%1$s booked an appointment', [$who]),
+			'bookAsk' => $l->t('%1$s asks for an appointment', [$who]),
+			'bookMove' => $l->t('%1$s moved an appointment', [$who]),
+			'bookOff' => $l->t('%1$s cancelled an appointment', [$who]),
+			default => throw new UnknownNotificationException(),
+		};
+		$link = $this->urls->linkToRouteAbsolute('roundtable.page.index') . '#bookings';
+		$n->setParsedSubject($subject)->setParsedMessage($when . ' · ' . (string)($p['room'] ?? ''))->setLink($link)
+			->setIcon($this->urls->getAbsoluteURL($this->urls->imagePath(Application::APP_ID, 'table-dark.svg')));
+		$a = $n->createAction();
+		$a->setLabel('open')->setParsedLabel($l->t('Open'))->setPrimary(true)->setLink($link, 'WEB');
+		$n->addParsedAction($a);
 		return $n;
 	}
 

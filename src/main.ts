@@ -3,8 +3,14 @@
 const w = window as any
 if (!w.__rtvOpen) {
 	w.__rtvOpen = true
-	const app = import('./app'), chat = /\/apps\/roundtable\/(chat(\/|$)|h\/)/.test(location.pathname), rooms = chat ? null : import('./rooms').catch(() => null)
 	const words = w.__rtvWords ? null : document.querySelector<HTMLScriptElement>('script[src*="/roundtable/js/words/"]')?.src
-	void Promise.all([app, rooms, words && import(/* @vite-ignore */ words).catch(() => {})]).then(([a, r]) => { if (w.__rtvWords) a.speak(w.__rtvWords); a.begin(r) })
+	const texts = words ? import(/* @vite-ignore */ words).catch(() => {}) : null
+	if (/\/apps\/roundtable\/book(ing)?\//.test(location.pathname)) {
+		// The public booking pages are a small thing of their own: nothing of the app comes with them.
+		void Promise.all([import('./book'), texts]).then(([b]) => b.start(w.__rtvWords))
+	} else {
+		const app = import('./app'), chat = /\/apps\/roundtable\/(chat(\/|$)|h\/)/.test(location.pathname), rooms = chat ? null : import('./rooms').catch(() => null)
+		void Promise.all([app, rooms, texts]).then(([a, r]) => { if (w.__rtvWords) a.speak(w.__rtvWords); a.begin(r) })
+	}
 }
 export {}

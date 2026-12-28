@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.34.0
+
+**Appointments: others book a time with you**
+- A booking page of your own for each kind of appointment: length, weekly hours, days off, breaks, notice, how far ahead, a limit per day.
+- People without an account pick a free time on a calm, neutral page, in German, English or Italian, on phone or computer. Only free times are shown, never what is in your calendar.
+- Free means free in all your calendars. If a calendar cannot be read, nothing is offered.
+- The ticket in the browser turns into the door of the call ten minutes before. No account, no knocking.
+- Moving and cancelling with one link; the calendar follows, and moving or deleting the entry in your calendar tells the client.
+- Confirmation, reminders and a calendar file by mail. Optional: confirm the mail address first, or accept each request yourself.
+- Personal data of clients is deleted after the time you choose.
+
 ## 0.33.6
 **Map of the realm**
 - Land rises from the first full sentence, also in small talk. When little was said, the AI left the map empty or answered with something that is no map, and then nothing appeared for a minute.

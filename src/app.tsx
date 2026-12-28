@@ -20,6 +20,9 @@ type Rooms_ = typeof import('./rooms')
 let rooms: Rooms_ | null = null
 const fetchRooms = () => import('./rooms').then((r) => (rooms = r))
 const Part = ({ of, ...props }: { of: keyof Rooms_, [k: string]: any }) => <Later ready={rooms?.[of]} get={() => fetchRooms().then((r) => r[of])} {...props} />
+/** The appointments are fetched when somebody goes there. */
+const bookingsView = () => import('./bookings').then((m) => m.BookingsView)
+const atBookings = () => location.hash === '#bookings'
 let kit: Kit | null = null, coming: Promise<Kit> | null = null
 declare const __CALLCSS__: string
 /** The look of a call is as large as the look of everything else together, so it comes with the call. */
@@ -78,6 +81,7 @@ const place = () => ({ chat: /\/apps\/roundtable\/chat(\/|$)/.test(location.path
 
 function App() {
 	const [token, setToken] = useState(start.token), [chat, setChat] = useState(!!start.chat && !!start.uid), [meetFor, setMeetFor] = useState('')
+	const [book, setBook] = useState(atBookings)
 	const { list: chats, soon: chatsSoon, asks, me: myself } = useChats(chat), waiting = (chats ?? []).filter((c) => c.unread > 0 && c.notify !== 'none').length
 	const [conn, setConn] = useState<RoomConn | null>(null)
 	const [callConn, setCallConn] = useState<RoomConn | null>(null)
@@ -94,7 +98,7 @@ function App() {
 	const again = useRef(0), [tries, setTries] = useState(0)
 	useEffect(() => { if (pre || (here && (!chat || calm))) fetchKit().then(() => draw((x) => x + 1), () => { if (pre) { setPre(false); toast(stale()) } else if (here) again.current = window.setTimeout(() => setTries((x) => x + 1), 8000) }); return () => clearTimeout(again.current) }, [here, pre, chat, calm, tries])
 	const wantCall = useRef(location.hash === '#call')
-	const { home, load } = start.uid ? useHome(!token && !chat, chat) : { home: null, load: () => {} }
+	const { home, load } = start.uid ? useHome(!token && !chat && !book, chat) : { home: null, load: () => {} }
 	const callRef = useRef<{ call: Call | null, conn: RoomConn | null }>({ call: null, conn: null })
 	callRef.current = { call, conn: callConn }
 	useEffect(() => { const h = (e: Event) => toast(explain((e as CustomEvent).detail)); addEventListener('rtv-failed', h); return () => removeEventListener('rtv-failed', h) }, [])
@@ -134,26 +138,29 @@ function App() {
 	}, [token])
 
 	useEffect(() => {
-		const pop = () => { way.home = false; const p = place(); if (callRef.current.conn && callRef.current.conn.token !== p.token) setMini(true); setToken(p.token); setChat(p.chat && !!start.uid) }
-		addEventListener('popstate', pop)
+		const pop = () => { way.home = false; const p = place(); setBook(atBookings()); if (callRef.current.conn && callRef.current.conn.token !== p.token) setMini(true); setToken(p.token); setChat(p.chat && !!start.uid) }
+		addEventListener('popstate', pop); setBook(atBookings()) // the address may have changed before anybody was listening
 		const h = location.hash.match(/^#with=(.+)$/)
 		if (h) api<Person[]>('GET', '/people?q=' + h[1]).then((l) => setPlan({ people: l.filter((p) => p.id === decodeURIComponent(h[1])) })).catch(() => setPlan({}))
 		if (location.hash === '#new') setPlan({})
 		return () => removeEventListener('popstate', pop)
 	}, [])
 
-	const open = (tk: string, join = false, inChat = false, id = '') => { wantCall.current = join; if (inChat && chat && !tk && !id && history.state?.depth) { if (!way.home) { way.home = true; history.go(-history.state.depth) } return } if (tk !== token || inChat !== chat || id) {
+	const open = (tk: string, join = false, inChat = false, id = '') => { wantCall.current = join; setBook(false); if (inChat && chat && !tk && !id && history.state?.depth) { if (!way.home) { way.home = true; history.go(-history.state.depth) } return } if (tk !== token || inChat !== chat || id) {
 		const from = history.state, on = !!from?.over, to = url(inChat ? (tk ? `/chat/${tk}` : '/chat') : tk ? `/r/${tk}` : '/') + (id ? '#m' + id : '')
 		// From the list it is one step; from one conversation to the next one more. What lay on top of the page is left out.
 		history[(inChat && chat && !tk) || on ? 'replaceState' : 'pushState'](inChat && chat && tk ? (!token ? { depth: 1 } : on ? { depth: from.depth } : deeper()) : null, '', to); setChat(inChat); setToken(tk); if (id && tk === token) dispatchEvent(new Event('hashchange')); if (join && tk === token) setPre(true) } else if (join) setPre(true); if (callConn && tk !== callConn.token) setMini(true) }
 	const openNow = useRef(open); openNow.current = open
+	const bookings = () => { history.pushState({ bookings: true }, '', url('/') + '#bookings'); setToken(''); setChat(false); setBook(true); if (callRef.current.conn) setMini(true) }
+	const bookingsNow = useRef(bookings); bookingsNow.current = bookings
+	const unbook = () => { if (history.state?.bookings) history.back(); else { history.replaceState(null, '', url('/')); setBook(false) } }
 	useEffect(() => { if (!start.uid || start.finder === false) return; const i = setTimeout(() => { import('./papers/learn').then((l) => l.learn()).catch(() => {}) }, 9000); return () => clearTimeout(i) }, [])
 	const [guide, setGuide] = useState<string | null>(null)
 	useEffect(() => { const h = (e: any) => setGuide(e.detail ?? ''); addEventListener('rtv-guide', h); return () => removeEventListener('rtv-guide', h) }, [])
 	useEffect(() => {
 		if (!start.uid) return
 		const go = (e: any) => openNow.current(e.detail.token, e.detail.call, e.detail.chat), plan = (e: any) => { setMeetFor(e.detail); setPlan({ people: shown.current?.state?.members.filter((m) => m.id !== start.uid).map((m) => ({ id: m.id, name: m.name })) }) }
-		const link = (e: any) => { const u = new URL(e.detail, location.href), m = u.pathname.match(/\/apps\/roundtable\/(r|chat)\/(\w+)/); if (m) openNow.current(m[2], u.hash === '#call', m[1] === 'chat', u.hash.match(/^#m(\d+(?:\.\d+)?)$/)?.[1] ?? '') }
+		const link = (e: any) => { const u = new URL(e.detail, location.href); if (u.hash === '#bookings' && /\/apps\/roundtable\/?$/.test(u.pathname)) return bookingsNow.current(); const m = u.pathname.match(/\/apps\/roundtable\/(r|chat)\/(\w+)/); if (m) openNow.current(m[2], u.hash === '#call', m[1] === 'chat', u.hash.match(/^#m(\d+(?:\.\d+)?)$/)?.[1] ?? '') }
 		addEventListener('rtv-open', go); addEventListener('rtv-plan', plan); addEventListener('rtv-goto', link)
 		listen((room, inside, from) => { if (!inside) dispatchEvent(new Event('rtv-chats')); for (const c of new Set([shown.current, callRef.current.conn])) if (c?.token === room) inside ? c.nudge(from) : c.soon() })
 		return () => { removeEventListener('rtv-open', go); removeEventListener('rtv-plan', plan); removeEventListener('rtv-goto', link) }
@@ -199,12 +206,13 @@ function App() {
 	const newest = s?.messages[s.messages.length - 1]?.id
 	useEffect(() => { if (chat && newest) chatsSoon() }, [newest, chat])
 	const title = useMemo(() => document.title, [])
-	useEffect(() => { document.title = (waiting ? `(${waiting}) ` : '') + (s && token ? `${s.room.name} – Round Table` : chat ? `${t('Chat')} – Round Table` : title) }, [s?.room.name, token, waiting, chat])
+	useEffect(() => { document.title = (waiting ? `(${waiting}) ` : '') + (s && token ? `${s.room.name} – Round Table` : chat ? `${t('Chat')} – Round Table` : book ? `${t('Bookings')} – Round Table` : title) }, [s?.room.name, token, waiting, chat, book])
 
 	const { Foyer, Invited, Watch, Prejoin, Stage } = kit ?? {} as Kit, wait = <main class="rtv-home"><div class="rtv-wait" aria-label={t('Loading')} /></main>
 	return <div class={'rtv' + (start.uid ? '' : ' guest') + (token ? ' in-room' : '') + (chat ? ' in-chat' : '') + (call && !mini && callConn?.state ? ' under' : '')}>
 		{chat && !(gate && !conn?.sid) && !(conn && !conn.admitted) ? <ChatView key="chat" chats={chats} asks={asks} me={myself} token={token} conn={right} s={right?.state ?? null} fail={fail || (right?.over && right.error === 'not_found' ? t('This room does not exist or is closed to you.') : '')} open={(tk: string, id?: string | number) => open(tk, false, true, id ? String(id) : '')} tables={() => open('')} join={() => setPre(true)} inCall={!!call && callConn === conn} reload={chatsSoon} />
-		: !token ? <Part key="home" of="HomeView" home={home} open={open} plan={() => setPlan({})} reload={load} chat={() => open('', false, true)} unread={waiting} />
+		: !token && book && start.uid ? <Later key="bookings" get={bookingsView} open={open} back={unbook} lost={() => { setBook(false); toast(stale()) }} />
+		: !token ? <Part key="home" of="HomeView" home={home} open={open} plan={() => setPlan({})} reload={load} chat={() => open('', false, true)} bookings={bookings} unread={waiting} />
 			: fail || (right?.over && right.error === 'not_found') ? <main class="rtv-gate"><p>{fail || t('This room does not exist or is closed to you.')}</p>{start.uid && <button class="rtv-btn" onClick={() => open('')}>{t('Back to today')}</button>}</main>
 				: conn?.shut ? <main class="rtv-gate"><h2>{t('You are no longer in this room.')}</h2><button class="rtv-btn go" onClick={() => location.reload()}>{t('Come in again')}</button></main>
 					: gate && !conn?.sid ? <Gate token={token} onIn={async (n, p, i) => { await conn!.open(n, p, i); if (location.hash === '#call') setPre(true) }} />

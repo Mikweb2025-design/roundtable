@@ -1,6 +1,6 @@
 # Round Table: the guide
 
-Round Table brings you together at one table in Nextcloud: with video calls, chat and small rituals that make a meeting easier. This guide explains every function step by step. You do not have to read it all: pick what you need right now. It is for version 0.33.6.
+Round Table brings you together at one table in Nextcloud: with video calls, chat and small rituals that make a meeting easier. This guide explains every function step by step. You do not have to read it all: pick what you need right now. It is for version 0.34.0.
 
 ## Contents
 
@@ -13,6 +13,7 @@ Round Table brings you together at one table in Nextcloud: with video calls, cha
 - **Chat**: [The chat](#chat) · [Your status](#status) · [New conversation or group](#newgroup) · [Ask everybody](#ask) · [List for everybody](#tick) · [Seals of wax](#seals) · [Writing faster and nicer](#writing) · [Voice messages](#voice) · [Sending photos and files](#files) · [Reading documents](#documents) · [Working with messages](#messages) · [The chat on your phone](#chatphone)
 - **Livestream**: [Livestream](#stream)
 - **Calendar**: [A video call in the calendar](#calendar)
+- **Bookings**: [Creating booking pages](#bookings) · [What the person who booked sees](#booked)
 - **For administrators**: [Connections](#connections) · [AI services](#ai) · [Installing on Android and iPhone](#phones)
 - **Keyboard shortcuts**: [All keys in the call](#keys)
 
@@ -1444,6 +1445,44 @@ You prefer to plan in the calendar of Nextcloud? Then attach the video call righ
 - Everybody you invite gets the link by mail.
 - If a call of Talk is already in the event, the button says **Use Round Table instead of Talk**.
 - If you plan in Round Table, **Put it into the calendar and invite everyone** enters the event for everybody.
+
+## Bookings
+
+<a id="bookings"></a>
+
+### Creating booking pages
+
+Others book a free time with you, also without an account. Each kind of appointment has its own page and link.
+
+![Creating booking pages](en/bookhost.jpg)
+
+**How to**
+
+1. Open **Bookings** on the start page.
+2. Choose **New appointment type** and set name, length and your weekly hours.
+3. Switch **Can be booked** on and pass the link on with **Copy link**.
+
+**Good to know**
+
+- You need a mail address in your Nextcloud account and a calendar you can write to.
+- Only what is free in all your calendars is offered.
+
+<a id="booked"></a>
+
+### What the person who booked sees
+
+After booking they get a mail with a calendar file and a page of their own.
+
+<img src="en/bookpick.jpg" width="260" alt="What the person who booked sees"> <img src="en/bookticket.jpg" width="260" alt="What the person who booked sees"> 
+**How to**
+
+1. Ten minutes before the start the ticket becomes the door of the video call.
+2. With **Move** or **Cancel** they change the appointment themselves.
+3. You find all appointments under **Bookings**, where you can move or cancel them.
+
+**Good to know**
+
+- If no mail arrives, look into the spam folder.
 
 ## For administrators
 

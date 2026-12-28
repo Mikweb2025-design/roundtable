@@ -59,6 +59,10 @@ class CalendarListener implements IEventListener {
 
 	private function room(string $ics): ?array {
 		$flat = preg_replace('/\r?\n[ \t]/', '', $ics) ?? '';
+		// An event this app made says so itself; only then links are read, which a message inside may imitate.
+		if (preg_match('/^UID:roundtable-([A-Za-z0-9]{8,24})\s*$/m', $flat, $u)) {
+			return $this->db->one('rtv_rooms', ['token' => $u[1]]);
+		}
 		return preg_match('#/apps/roundtable/r/([A-Za-z0-9]{8,24})#', $flat, $m) ? $this->db->one('rtv_rooms', ['token' => $m[1]]) : null;
 	}
 
@@ -106,6 +110,9 @@ class CalendarListener implements IEventListener {
 		$gone = $event instanceof CalendarObjectDeletedEvent || $event instanceof CalendarObjectMovedToTrashEvent;
 		if ($gone || $e === null || strtoupper((string)$e->STATUS) === 'CANCELLED') {
 			if (!$fresh && $room['state'] === 'open' && $room['starts_at'] > time()) {
+				if (\OCP\Server::get(\OCA\RoundTable\Service\BookingService::class)->eventGone($room)) {
+					return; // an appointment: who booked it is told there
+				}
 				$this->meetings->cancel(['cal_object' => ''] + $room, $me, array_map(fn ($a) => (string)preg_replace('/^mailto:/', '', strtolower((string)$a)), $e?->select('ATTENDEE') ?? []));
 			}
 			return;
@@ -138,6 +145,9 @@ class CalendarListener implements IEventListener {
 			if (!$fresh && isset($set['starts_at']) && $set['starts_at'] > 0) {
 				$this->rooms->system($room, $me, 'moved', ['at' => $start]);
 			}
+		}
+		if (!$fresh && !isset($e->RRULE)) {
+			\OCP\Server::get(\OCA\RoundTable\Service\BookingService::class)->eventMoved($room, $start, $end);
 		}
 		$this->outside->replies($room, $e->select('ATTENDEE'));
 		$known = $this->rooms->memberIds($room);

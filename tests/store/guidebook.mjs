@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright-core'
 const [src, pdf] = process.argv.slice(2), root = fileURLToPath(new URL('../../', import.meta.url)), out = root + 'docs/guide/', book = JSON.parse(readFileSync(out + 'content.json', 'utf8')), b64 = (f) => `data:image/${f.endsWith('png') ? 'png' : 'jpeg'};base64,` + readFileSync(f).toString('base64')
 const version = readFileSync(root + 'appinfo/info.xml', 'utf8').match(/<version>(.*?)</)[1]
-const TALL = new Set(['phones', 'chatphone', 'chatlist'])
+const TALL = new Set(['phones', 'chatphone', 'chatlist', 'bookpick', 'bookticket'])
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;'), bold = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
 const missing = []
 for (const lang of ['de', 'en']) {

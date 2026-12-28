@@ -1,0 +1,146 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* The public booking pages: neutral, calm, one colour of the host. */
+@font-face { font-family: 'Bricolage'; src: url('fonts/bricolage-grotesque-latin-ext-wght-normal.woff2') format('woff2'); font-weight: 200 800; font-display: swap; unicode-range: U+0100-02BA, U+1E00-1E9F, U+20A0-20C0; }
+@font-face { font-family: 'Bricolage'; src: url('fonts/bricolage-grotesque-latin-wght-normal.woff2') format('woff2'); font-weight: 200 800; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122; }
+
+#roundtable .bk {
+	--bg: #f7f7f5; --card: #fff; --fill: #f2f2ef; --text: #17181a; --soft: #585c63; --line: #dfdfda; --edge: #83868c; --err: #a3261f;
+	--acc: var(--acc-day, #2f5d8c); --on: var(--on-day, #fff);
+	--disp: 'Bricolage', system-ui, sans-serif;
+	position: fixed; inset: 0; z-index: 1; overflow: auto; display: flex; flex-direction: column; color-scheme: light;
+	background: radial-gradient(90% 50% at 50% 0, color-mix(in srgb, var(--acc) 9%, transparent), transparent), var(--bg);
+	color: var(--text); font: 16px/1.5 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; text-align: start;
+}
+@media (prefers-color-scheme: dark) {
+	#roundtable .bk { --bg: #111215; --card: #1a1c20; --fill: #26292f; --text: #ececee; --soft: #a9adb5; --line: #33363d; --edge: #777c86; --err: #ff9d93; --acc: var(--acc-night, #8db7e6); --on: var(--on-night, #121316); color-scheme: dark; }
+}
+.bk *, .bk *::before, .bk *::after { box-sizing: border-box; }
+#roundtable .bk :is(h1, h2, p, ul, li, dl, dt, dd, blockquote) { margin: 0; padding: 0; list-style: none; color: inherit; }
+#roundtable .bk :is(h1, h2) { font-family: var(--disp); font-weight: 650; line-height: 1.2; letter-spacing: -.01em; text-wrap: balance; }
+#roundtable .bk h1 { font-size: clamp(24px, 5vw, 32px); }
+#roundtable .bk h2 { font-size: 18px; }
+#roundtable .bk main { flex: none; width: 100%; max-width: 860px; margin: auto; padding: clamp(10px, 4vw, 40px); min-width: 0; }
+#roundtable .bk footer { position: static; flex: none; width: auto; height: auto; min-height: 0; text-align: center; font-size: 12.5px; color: var(--soft); padding: 0 16px 16px; }
+#roundtable .bk .bk-card { display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: clamp(16px, 4vw, 36px); box-shadow: 0 24px 60px -40px rgba(0, 0, 0, .35); }
+#roundtable .bk .bk-card:is(.ticket, .bk-note) { width: 100%; max-width: 620px; margin-inline: auto; }
+.bk .bk-card.fresh { animation: bk-in .5s cubic-bezier(.2, .8, .2, 1); }
+@keyframes bk-in { from { opacity: 0; transform: translateY(14px) scale(.97); } }
+
+#roundtable .bk .bk-head { display: flex; gap: 16px; align-items: flex-start; }
+.bk .bk-head > div { min-width: 0; overflow-wrap: anywhere; }
+.bk .bk-face { display: grid; place-items: center; flex: none; width: 56px; height: 56px; border-radius: 50%; overflow: hidden; background: var(--acc); color: var(--on); font-weight: 650; }
+.bk .bk-face img { width: 100%; height: 100%; object-fit: cover; }
+.bk .bk-face.logo img { object-fit: contain; padding: 9px; }
+#roundtable .bk :is(.bk-who, .bk-soft, .bk-meta, .bk-wait) { color: var(--soft); }
+.bk .bk-soft { font-size: 14px; }
+.bk .bk-meta { display: flex; flex-wrap: wrap; font-size: 14.5px; }
+.bk .bk-meta span + span::before { content: '·'; margin: 0 8px; }
+#roundtable .bk .bk-about { margin-top: 10px; white-space: pre-line; max-width: 62ch; }
+
+/* fields and buttons, against the styles Nextcloud brings along */
+#roundtable .bk button, #roundtable .bk a.bk-btn { font: inherit; margin: 0; min-height: 44px; min-width: 0; width: auto; height: auto; line-height: 1.3; color: var(--text); background: var(--fill); border: 1px solid transparent; border-radius: 12px; box-shadow: none; cursor: pointer; }
+#roundtable .bk button:disabled { cursor: default; opacity: .55; }
+#roundtable .bk .bk-btn { display: inline-flex; align-items: center; justify-content: center; padding: 9px 20px; font-weight: 600; text-decoration: none; text-align: center; }
+#roundtable .bk .bk-btn:hover:not(:disabled) { border-color: var(--edge); }
+#roundtable .bk .bk-btn.go { background: var(--acc); color: var(--on); }
+#roundtable .bk .bk-btn.go:hover:not(:disabled) { filter: brightness(1.08); border-color: transparent; }
+#roundtable .bk .bk-btn.quiet { background: transparent; color: var(--soft); text-decoration: underline; }
+#roundtable .bk .bk-btn.danger { background: transparent; color: var(--err); border-color: currentColor; }
+#roundtable .bk :is(input, select, textarea) { font: inherit; width: 100%; max-width: 100%; min-height: 46px; height: auto; margin: 0; padding: 9px 12px; color: var(--text); background-color: var(--card); border: 1px solid var(--edge); border-radius: 12px; box-shadow: none; }
+#roundtable .bk textarea { resize: vertical; }
+#roundtable .bk :is(button, a, input, select, textarea, h2):focus-visible { outline: 3px solid var(--acc); outline-offset: 2px; box-shadow: none; }
+#roundtable .bk label { display: grid; gap: 4px; margin: 0; font-size: 14px; font-weight: 600; min-width: 0; }
+#roundtable .bk .bk-zone { max-width: 320px; font-weight: 400; color: var(--soft); }
+
+/* month, arc, times */
+#roundtable .bk .bk-pick { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; align-items: start; }
+@media (min-width: 700px) { #roundtable .bk .bk-pick { grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); } }
+.bk .bk-month { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+#roundtable .bk .bk-step { width: 44px; padding: 0; font-size: 24px; background: transparent; }
+#roundtable .bk .bk-step:disabled { opacity: .25; }
+.bk .bk-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; text-align: center; }
+.bk .bk-grid .wd { font-size: 12px; color: var(--soft); padding-bottom: 4px; overflow: hidden; }
+#roundtable .bk .bk-grid button { width: 100%; max-width: 48px; min-height: 40px; aspect-ratio: 1; justify-self: center; padding: 0; border-radius: 50%; font-variant-numeric: tabular-nums; font-weight: 700; background: color-mix(in srgb, var(--acc) 13%, var(--card)); }
+#roundtable .bk .bk-grid button:disabled { background: transparent; color: var(--soft); font-weight: 400; opacity: .45; }
+#roundtable .bk .bk-grid button:hover:not(:disabled) { border-color: var(--acc); }
+#roundtable .bk .bk-grid button[aria-pressed=true] { background: var(--acc); color: var(--on); }
+.bk .bk-times { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
+.bk .bk-arc { position: relative; width: 100%; max-width: 340px; margin-inline: auto; direction: ltr; }
+.bk .bk-arc svg { display: block; width: 100%; height: auto; overflow: visible; touch-action: none; cursor: pointer; }
+.bk .bk-arc path { fill: none; stroke-linecap: round; }
+.bk .bk-arc .sky { stroke: url(#bk-sky); stroke-width: 3; opacity: .5; }
+.bk .bk-arc .len { stroke: url(#bk-sky); stroke-width: 12; }
+.bk .bk-arc .horizon { stroke: var(--line); stroke-width: 1; }
+.bk .bk-arc .dot { filter: drop-shadow(0 0 3px rgba(224, 170, 100, .7)); }
+.bk .bk-arc .halo { opacity: .28; transition: cx .15s, cy .15s; }
+.bk .bk-arc .knob { fill: var(--card); stroke: var(--text); stroke-width: 2.5; transition: cx .15s, cy .15s; }
+#roundtable .bk .bk-arc p { position: absolute; inset: auto 0 9%; display: grid; justify-items: center; pointer-events: none; color: var(--soft); font-size: 14px; }
+.bk .bk-arc strong { font: 700 clamp(34px, 9vw, 46px)/1.05 var(--disp); color: var(--text); font-variant-numeric: tabular-nums; }
+#roundtable .bk .bk-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; max-height: 264px; overflow: auto; padding: 4px; }
+#roundtable .bk .bk-list button { display: grid; justify-items: center; align-content: center; width: 100%; padding: 6px 4px; border-color: var(--line); background: var(--card); font-variant-numeric: tabular-nums; }
+#roundtable .bk .bk-list button:hover { border-color: var(--acc); }
+#roundtable .bk .bk-list button[aria-pressed=true] { background: var(--acc); border-color: var(--acc); color: var(--on); }
+.bk .bk-list small { font-size: 11.5px; line-height: 1.3; }
+
+#roundtable .bk .bk-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; margin: 0; border-top: 1px solid var(--line); padding-top: 22px; animation: bk-in .3s ease-out; }
+@media (min-width: 560px) { #roundtable .bk .bk-form { grid-template-columns: repeat(2, minmax(0, 1fr)); } #roundtable .bk .bk-form > :is(h2, p, .wide, .bk-alert-slot) { grid-column: 1 / -1; } }
+#roundtable .bk .bk-chosen { font-weight: 600; color: var(--acc); }
+.bk .bk-trap { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+.bk .bk-alert-slot:empty { position: absolute; }
+#roundtable .bk .bk-said:empty { position: absolute; }
+.bk .bk-alert { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; border: 1px solid var(--err); border-inline-start-width: 5px; border-radius: 12px; padding: 12px 14px; color: var(--err); font-weight: 600; }
+.bk .bk-said { font-weight: 600; }
+#roundtable .bk .bk-wait { text-align: center; padding: 28px 0; }
+.bk .bk-empty { display: grid; justify-items: start; gap: 10px; }
+#roundtable .bk .bk-sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* the ticket and its door */
+#roundtable .bk .bk-state:focus:not(:focus-visible) { outline: none; }
+#roundtable .bk blockquote { border-inline-start: 3px solid var(--line); padding-inline-start: 12px; color: var(--soft); white-space: pre-line; overflow-wrap: anywhere; }
+#roundtable .bk .bk-ticket { display: grid; grid-template-columns: minmax(0, 1fr); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; }
+@media (min-width: 520px) { #roundtable .bk .bk-ticket { grid-template-columns: 170px minmax(0, 1fr); } }
+.bk .bk-ticket .date { display: grid; place-content: center; text-align: center; padding: 18px 12px; background: var(--acc); color: var(--on); }
+.bk .bk-ticket .date span:not(.bk-sr) { display: grid; }
+.bk .bk-ticket .date strong { font: 750 76px/1 var(--disp); letter-spacing: -.04em; }
+#roundtable .bk .bk-ticket .date small { font-size: 14px; color: inherit; }
+.bk .bk-ticket .facts { display: grid; gap: 10px; padding: 18px 20px; border-inline-start: 2px dashed var(--line); overflow-wrap: anywhere; }
+.bk .bk-ticket dt { font-size: 12px; color: var(--soft); }
+.bk .bk-ticket dd small { color: var(--soft); font-size: 13px; }
+.bk .bk-ticket dd small.host { display: block; }
+.bk .gone .bk-ticket .date { background: var(--fill); color: var(--soft); }
+.bk .gone .bk-ticket .facts dd { text-decoration: line-through; color: var(--soft); }
+
+.bk .bk-door { position: relative; min-height: 116px; border-radius: 18px; overflow: hidden; perspective: 900px; background: radial-gradient(60% 120% at 50% 100%, rgba(232, 176, 104, .35), transparent), var(--fill); border: 1px solid var(--line); }
+.bk .bk-door .inside { display: grid; place-items: center; min-height: 114px; padding: 14px 22%; text-align: center; }
+#roundtable .bk .bk-door .inside .bk-btn { min-height: 54px; padding-inline: 40px; font-size: 18px; border-radius: 27px; }
+.bk .bk-door .leaf { position: absolute; top: 0; bottom: 0; width: 50.2%; background: linear-gradient(160deg, color-mix(in srgb, var(--acc) 16%, var(--card)), var(--card)); transition: transform 1.2s cubic-bezier(.6, 0, .2, 1); pointer-events: none; }
+.bk .bk-door .leaf::after { content: ''; position: absolute; top: 8%; bottom: 76%; width: 3px; border-radius: 2px; background: var(--edge); }
+.bk .bk-door .leaf.l { left: 0; transform-origin: left; border-right: 1px solid var(--edge); }
+.bk .bk-door .leaf.r { right: 0; transform-origin: right; border-left: 1px solid var(--edge); }
+.bk .bk-door .leaf.l::after { right: 8px; }
+.bk .bk-door .leaf.r::after { left: 8px; }
+.bk .bk-door.open .leaf.l { transform: rotateY(-64deg); }
+.bk .bk-door.open .leaf.r { transform: rotateY(64deg); }
+#roundtable .bk .bk-door .until { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; text-align: center; padding: 10px 16px; font-weight: 700; font-size: 18px; font-variant-numeric: tabular-nums; }
+.bk .bk-door .until small { font-weight: 400; font-size: 13px; background: var(--card); border-radius: 8px; padding: 2px 8px; margin-top: 6px; }
+
+.bk .bk-acts { display: flex; flex-wrap: wrap; gap: 10px; }
+.bk .bk-move { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; border-top: 1px solid var(--line); padding-top: 22px; }
+.bk .bk-test { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 10px; }
+.bk .bk-test > div:not(.bk-alert-slot) { display: grid; gap: 6px; width: 100%; max-width: 360px; }
+.bk .bk-test video { width: 100%; border-radius: 12px; background: #000; transform: scaleX(-1); }
+.bk .bk-meter { height: 8px; border-radius: 4px; background: var(--fill); overflow: hidden; }
+.bk .bk-meter i { display: block; height: 100%; background: var(--acc); transform: scaleX(0); transform-origin: left; }
+
+@media (max-width: 479px) {
+	#roundtable .bk main { padding: 8px; }
+	#roundtable .bk .bk-card { border-radius: 16px; padding: 14px; }
+	.bk .bk-arc { max-width: 250px; }
+	.bk .bk-acts .bk-btn { flex: 1 1 100%; }
+	.bk .bk-door .inside { padding-inline: 16%; }
+}
+@media (prefers-reduced-motion: reduce) { .bk *, .bk *::before, .bk *::after { animation: none !important; transition: none !important; } }
+/* Nextcloud floats definition lists; on the ticket they stand under each other. */
+#roundtable .bk .bk-ticket .facts :is(dt, dd) { display: block; float: none; clear: none; width: auto; text-align: start; }
+/* Nextcloud also restyles every list to choose from. */
+#roundtable .bk .bk-zone select { -webkit-appearance: auto; appearance: auto; height: 46px; min-height: 0; margin: 0; padding: 0 12px; line-height: normal; background-image: none; }

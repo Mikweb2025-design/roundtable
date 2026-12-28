@@ -61,6 +61,7 @@ class Sweep extends TimedJob {
 		$this->calls(['transcript_file' => -1] + $day, fn ($room, $c) => $this->speech->stuck($c));
 		$this->calls(['transcript_file' => MinutesService::FAILED] + $day, fn ($room, $c) => $this->speech->fileAgain($room, $c));
 		$this->calls(['minutes_file' => MinutesService::FAILED] + $day, fn ($room, $c) => $this->meetings->notesAgain($room, $c));
+		$this->safely(fn () => \OCP\Server::get(\OCA\RoundTable\Service\BookingService::class)->sweep());
 		$this->safely(fn () => $this->chat->due());
 		$this->safely(fn () => $this->chat->expire());
 		$this->safely(fn () => $this->speech->tidy());

@@ -20,7 +20,7 @@ export default defineConfig({
 	build: {
 		outDir: 'js', emptyOutDir: false, target: 'es2022', minify: 'esbuild', modulePreload: false,
 		...(entry === 'main'
-			? { rollupOptions: { input: { main: src('main.ts') }, output: { format: 'es' as const, entryFileNames: 'roundtable-l10n-main.mjs', chunkFileNames: 'parts/[name]-[hash].mjs', manualChunks: (id: string) => (id.endsWith('/src/app.tsx') ? 'app' : undefined) } } }
+			? { rollupOptions: { input: { main: src('main.ts') }, output: { format: 'es' as const, entryFileNames: 'roundtable-l10n-main.mjs', chunkFileNames: 'parts/[name]-[hash].mjs', manualChunks: (id: string) => (id.endsWith('/src/app.tsx') ? 'app' : id.includes('/node_modules/preact/') || id.endsWith('/src/nc.ts') || id.includes('vite/preload-helper') ? 'base' : undefined) } } }
 			: { lib: { entry: src(`${entry}.ts`), formats: ['iife' as const], name: `RoundTable_${entry}`, fileName: () => (entry === 'worker' ? 'roundtable-worker.js' : `roundtable-l10n-${entry}.js`) } }),
 	},
 	define: { ...(entry === 'main' || entry === 'worker' ? {} : { __WORDS__: JSON.stringify(words(`${entry}.ts`)) }), __CALLCSS__: JSON.stringify(createHash('md5').update(readFileSync(resolve(process.cwd(), 'css/call.css'))).digest('hex').slice(0, 10)), 'process.env.NODE_ENV': JSON.stringify('production') },

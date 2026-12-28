@@ -483,6 +483,7 @@ class RoomService {
 	}
 
 	public function delete(array $room): void {
+		\OCP\Server::get(BookingService::class)->roomGone($room);
 		$this->hush($room);
 		$this->notifier->withdraw($room);
 		$this->notifier->withdraw($room, 'invite');

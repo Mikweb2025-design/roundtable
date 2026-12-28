@@ -1,6 +1,6 @@
 # Round Table: die Anleitung
 
-Round Table bringt euch in Nextcloud an einen Tisch: mit Videoanrufen, Chat und kleinen Ritualen, die ein Treffen leichter machen. Diese Anleitung erklärt jede Funktion Schritt für Schritt. Du musst nicht alles lesen: Such dir heraus, was du gerade brauchst. Sie gilt für Version 0.33.6.
+Round Table bringt euch in Nextcloud an einen Tisch: mit Videoanrufen, Chat und kleinen Ritualen, die ein Treffen leichter machen. Diese Anleitung erklärt jede Funktion Schritt für Schritt. Du musst nicht alles lesen: Such dir heraus, was du gerade brauchst. Sie gilt für Version 0.34.0.
 
 ## Inhalt
 
@@ -13,6 +13,7 @@ Round Table bringt euch in Nextcloud an einen Tisch: mit Videoanrufen, Chat und 
 - **Chat**: [Der Chat](#chat) · [Dein Status](#status) · [Neue Unterhaltung oder Gruppe](#newgroup) · [Alle fragen](#ask) · [Liste für alle](#tick) · [Wachssiegel](#seals) · [Schneller und schöner schreiben](#writing) · [Sprachnachrichten](#voice) · [Fotos und Dateien schicken](#files) · [Dokumente lesen](#documents) · [Mit Nachrichten arbeiten](#messages) · [Der Chat auf dem Handy](#chatphone)
 - **Livestream**: [Livestream](#stream)
 - **Kalender**: [Videoanruf im Kalender](#calendar)
+- **Termine**: [Buchungsseiten anlegen](#bookings) · [Was die gebuchte Person sieht](#booked)
 - **Für die Verwaltung**: [Verbindungen](#connections) · [KI-Dienste](#ai) · [Auf Android und iPhone installieren](#phones)
 - **Tastenkürzel**: [Alle Tasten im Anruf](#keys)
 
@@ -1444,6 +1445,44 @@ Du planst lieber im Kalender von Nextcloud? Dann hängst du den Videoanruf direk
 - Alle Eingeladenen bekommen den Link per Mail.
 - Steht schon ein Anruf von Talk im Termin, heißt der Knopf **Round Table statt Talk verwenden**.
 - Planst du in Round Table, trägt **In den Kalender eintragen und alle einladen** den Termin für alle ein.
+
+## Termine
+
+<a id="bookings"></a>
+
+### Buchungsseiten anlegen
+
+Andere buchen selbst einen freien Termin bei dir, auch ohne Konto. Jede Art von Termin hat ihre eigene Seite mit eigenem Link.
+
+![Buchungsseiten anlegen](de/bookhost.jpg)
+
+**So geht’s**
+
+1. Öffne auf der Startseite **Termine**.
+2. Wähle **Neue Terminart** und lege Name, Dauer und deine Wochenzeiten fest.
+3. Schalte **Kann gebucht werden** ein und gib den Link mit **Link kopieren** weiter.
+
+**Gut zu wissen**
+
+- Gebraucht werden eine E-Mail-Adresse in deinem Nextcloud-Konto und ein beschreibbarer Kalender.
+- Frei ist nur, was in allen deinen Kalendern frei ist.
+
+<a id="booked"></a>
+
+### Was die gebuchte Person sieht
+
+Nach der Buchung bekommt sie eine E-Mail mit Kalenderdatei und ihre eigene Seite.
+
+<img src="de/bookpick.jpg" width="260" alt="Was die gebuchte Person sieht"> <img src="de/bookticket.jpg" width="260" alt="Was die gebuchte Person sieht"> 
+**So geht’s**
+
+1. Zehn Minuten vor Beginn wird aus der Terminkarte die Tür zum Videoanruf.
+2. Mit **Verschieben** oder **Absagen** ändert sie den Termin selbst.
+3. Du siehst alle Termine unter **Termine** und kannst sie dort verschieben oder absagen.
+
+**Gut zu wissen**
+
+- Kommt keine E-Mail an, hilft ein Blick in den Spam-Ordner.
 
 ## Für die Verwaltung
 

@@ -157,6 +157,29 @@ class PageController extends Controller {
 		return $this->prepare(new TemplateResponse(Application::APP_ID, 'main', $this->scripts()));
 	}
 
+	/** Booking a time, or looking after a booked one. A plain page of its own, without the look of Nextcloud or of the table. */
+	private function guestPage(array $state): Response {
+		$this->state->provideInitialState('boot', $this->place() + ['uid' => null, 'name' => '', 'token' => ''] + $state);
+		Util::addStyle(Application::APP_ID, 'book');
+		$r = new TemplateResponse(Application::APP_ID, 'main', ['soon' => []] + $this->scripts(), TemplateResponse::RENDER_AS_BASE);
+		$r->addHeader('Referrer-Policy', 'no-referrer');
+		$r->addHeader('X-Robots-Tag', 'noindex, nofollow');
+		return $this->prepare($r);
+	}
+
+	#[PublicPage]
+	#[NoCSRFRequired]
+	public function book(string $slug): Response {
+		return $this->guestPage(['book' => $slug]);
+	}
+
+	/** The secret stands behind the #. Which appointment it is, the page asks for itself. */
+	#[PublicPage]
+	#[NoCSRFRequired]
+	public function booking(string $token): Response {
+		return $this->guestPage(['booking' => $token]);
+	}
+
 	/** The scroll of one person. Whose it is stands behind the #, which no server ever gets to see; the page asks for it itself. */
 	#[PublicPage]
 	#[NoCSRFRequired]

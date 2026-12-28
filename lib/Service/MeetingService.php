@@ -389,6 +389,9 @@ class MeetingService {
 
 	/** @param string[]|null $told the addresses the calendar tells by itself, when it was called off there */
 	public function cancel(array $room, Actor $actor, ?array $told = null): void {
+		if (\OCP\Server::get(BookingService::class)->meetingOff($room)) {
+			return; // an appointment somebody booked: it is called off as a whole, with one mail
+		}
 		$planned = intdiv($room['planned_end'] - $room['starts_at'], 60);
 		if ($this->db->update('rtv_rooms', ['state' => 'cancelled', 'saved_min' => max(0, $planned)], ['id' => $room['id'], 'state' => 'open']) !== 1) {
 			return; // it is off already, and everybody knows

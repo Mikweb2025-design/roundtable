@@ -2510,6 +2510,76 @@
 			]
 		},
 		{
+			"id": "bookings",
+			"de": "Termine",
+			"en": "Bookings",
+			"items": [
+				{
+					"id": "bookings",
+					"de": {
+						"title": "Buchungsseiten anlegen",
+						"what": "Andere buchen selbst einen freien Termin bei dir, auch ohne Konto. Jede Art von Termin hat ihre eigene Seite mit eigenem Link.",
+						"how": [
+							"Öffne auf der Startseite **Termine**.",
+							"Wähle **Neue Terminart** und lege Name, Dauer und deine Wochenzeiten fest.",
+							"Schalte **Kann gebucht werden** ein und gib den Link mit **Link kopieren** weiter."
+						],
+						"good": [
+							"Gebraucht werden eine E-Mail-Adresse in deinem Nextcloud-Konto und ein beschreibbarer Kalender.",
+							"Frei ist nur, was in allen deinen Kalendern frei ist."
+						]
+					},
+					"en": {
+						"title": "Creating booking pages",
+						"what": "Others book a free time with you, also without an account. Each kind of appointment has its own page and link.",
+						"how": [
+							"Open **Bookings** on the start page.",
+							"Choose **New appointment type** and set name, length and your weekly hours.",
+							"Switch **Can be booked** on and pass the link on with **Copy link**."
+						],
+						"good": [
+							"You need a mail address in your Nextcloud account and a calendar you can write to.",
+							"Only what is free in all your calendars is offered."
+						]
+					},
+					"pics": [
+						"bookhost"
+					]
+				},
+				{
+					"id": "booked",
+					"de": {
+						"title": "Was die gebuchte Person sieht",
+						"what": "Nach der Buchung bekommt sie eine E-Mail mit Kalenderdatei und ihre eigene Seite.",
+						"how": [
+							"Zehn Minuten vor Beginn wird aus der Terminkarte die Tür zum Videoanruf.",
+							"Mit **Verschieben** oder **Absagen** ändert sie den Termin selbst.",
+							"Du siehst alle Termine unter **Termine** und kannst sie dort verschieben oder absagen."
+						],
+						"good": [
+							"Kommt keine E-Mail an, hilft ein Blick in den Spam-Ordner."
+						]
+					},
+					"en": {
+						"title": "What the person who booked sees",
+						"what": "After booking they get a mail with a calendar file and a page of their own.",
+						"how": [
+							"Ten minutes before the start the ticket becomes the door of the video call.",
+							"With **Move** or **Cancel** they change the appointment themselves.",
+							"You find all appointments under **Bookings**, where you can move or cancel them."
+						],
+						"good": [
+							"If no mail arrives, look into the spam folder."
+						]
+					},
+					"pics": [
+						"bookpick",
+						"bookticket"
+					]
+				}
+			]
+		},
+		{
 			"id": "admin",
 			"de": "Für die Verwaltung",
 			"en": "For administrators",
