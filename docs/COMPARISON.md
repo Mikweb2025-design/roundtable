@@ -10,4 +10,6 @@ Read in December 2026 in the public help pages below. “Not found” means exac
 
 About “the right file”: Gemini in Meet and Facilitator in Teams use documents to answer when somebody asks them, with a paid plan. That one of them brings up an existing document unasked, because it was just talked about, we did not find in their pages; in those of Talk we found nothing about documents during a call.
 
+About booking appointments: neither Talk nor Meet has it by itself, it lives in the calendar. Nextcloud Calendar has [appointments](https://docs.nextcloud.com/server/latest/user_manual/en/groupware/calendar.html) that can create a Talk room, Google Calendar has [appointment schedules](https://support.google.com/calendar/answer/10729749?hl=en), also for personal accounts, with some features only in paid plans, and [Microsoft Bookings](https://learn.microsoft.com/en-us/microsoft-365/bookings/bookings-overview) is part of Microsoft 365 subscriptions.
+
 What Round Table itself needs: captions, translation and notes need a speech or AI service that your administrator connects (it may run on your own server). For larger calls it uses the High-performance backend of Talk if there is one.
