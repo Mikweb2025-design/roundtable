@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.34.3
+- The picture of the app in the store lists now shows how it compares.
+
 ## 0.34.2
 - First release in the Nextcloud App Store. The store page now also describes the appointments others can book.
 
