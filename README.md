@@ -1,12 +1,12 @@
 # Round Table
 
+![Talk less. Decide more. Group chat and video calls in one app, beside Talk, Meet and Teams](docs/screenshots/store-hero.png)
+
 [![Donate with PayPal](https://img.shields.io/badge/Donate-PayPal-0070BA?style=for-the-badge&logo=paypal&logoColor=white)](https://www.paypal.com/donate/?business=info%40daniele-michelin.com&currency_code=EUR&no_recurring=1)
 
 If this project helps you, you can support it with a **one-time donation** via PayPal (info@daniele-michelin.com). No subscription.
 
 Rooms, chat and video calls for Nextcloud, built around one idea: **the best meeting is the shorter one.**
-
-![Talk less. Decide more. Group chat and video calls in one app, beside Talk, Meet and Teams](docs/screenshots/store-hero.png)
 
 **The guide**, every function explained with pictures: [Deutsch](docs/guide/de.md) · [English](docs/guide/en.md). As PDF beside every [release](https://github.com/Mikweb2025-design/roundtable/releases/latest), and inside the app behind the question mark on the start page.
 
