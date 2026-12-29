@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.34.2
+- First release in the Nextcloud App Store. The store page now also describes the appointments others can book.
+
 ## 0.34.1
 - A call now opens at the round table for everybody. The view picked with the view button is remembered on each device.
 
