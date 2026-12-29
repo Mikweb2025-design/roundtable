@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.36.0
+Appointments are prepared, held and closed in one place.
+
+- Questions when booking: up to five, as text, choice or yes/no.
+- Clients may send files beforehand. They land in the host's own files.
+- Topics for the meeting are proposed from the answers; the host takes them over.
+- "I'm late" for both sides. A next appointment that would be hit is offered a later start and decides itself.
+- After the meeting the host sends what was agreed; the client confirms it, and can print it or save it as PDF.
+- A freed time is offered to whoever waits for an earlier one, one at a time, never at night.
+- The host may answer with a video of up to 90 seconds; if it helps, the client cancels with one tap.
+- Title, description and questions in other languages, proposed by the AI and editable.
+- The booking page can be shown inside websites the host allows.
+
 ## 0.34.4
 - Phone: the buttons of the start page no longer run into each other.
 - Phone: the booking page shows all times without a box to scroll inside, leaves out weeks that are over, moves to the form once a time is chosen, and keeps its footer on the screen.

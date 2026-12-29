@@ -661,3 +661,11 @@ dialog.rtv-read { width: 100vw; height: 100dvh; max-width: none; max-height: non
 .rtv .rtv-bk-days { display: flex; gap: 6px; overflow-x: auto; padding: 3px; } .rtv .rtv-bk-times { display: flex; flex-wrap: wrap; gap: 8px; max-height: 40vh; overflow: auto; padding: 3px; }
 .rtv .rtv-bk-days button { flex: none; padding: 8px 14px; border-radius: 14px; background: var(--bg2); font-weight: 600; } .rtv .rtv-bk-times button { min-width: 76px; padding: 8px 12px; border-radius: 18px; border: 1px solid var(--sea); font-variant-numeric: tabular-nums; } .rtv .rtv-bk-days [aria-checked=true] { background: var(--lamp); color: #2a1c00; } .rtv .rtv-bk-times [aria-checked=true] { background: var(--sea); color: #04231f; }
 @media (max-width: 760px) { .rtv-bk-list time { width: 100%; } .rtv .rtv-bk-list .what { flex-direction: column; gap: 6px; min-width: 100%; } .rtv .rtv-bk-types { grid-template-columns: minmax(0, 1fr); } .rtv-bk-rest .two { grid-template-columns: minmax(0, 1fr); } .rtv-bk > header .acts .rtv-btn { flex: 1; } }
+.rtv .rtv-bk-form .topic, .rtv .rtv-bk-form .ask { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-width: 0; }
+.rtv .rtv-bk-form .ask { padding: 10px; border-radius: 14px; background: var(--bg2); }
+.rtv .rtv-bk-form :is(.topic, .ask) > input:first-of-type { flex: 1 1 160px; min-width: 0; margin: 0; }
+.rtv .rtv-bk-form .topic input[type=number] { width: 76px; margin: 0; } .rtv .rtv-bk-form .topic select, .rtv .rtv-bk-form .ask select { margin: 0; }
+.rtv .rtv-bk-form .ask .wide { flex: 1 1 100%; margin: 0; } .rtv .rtv-bk-form .ask .need { display: flex; gap: 8px; align-items: center; font-size: 14px; }
+.rtv .rtv-bk-form .langs { display: flex; flex-wrap: wrap; gap: 6px; }
+.rtv .rtv-bk-form video.film { width: 100%; max-height: 46vh; border-radius: 16px; background: #000; }
+.rtv .rtv-bk-list .files { display: flex; flex-wrap: wrap; gap: 6px 12px; } .rtv .rtv-bk-list .files a { display: inline-flex; gap: 4px; align-items: center; overflow-wrap: anywhere; }

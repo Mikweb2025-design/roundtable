@@ -1484,6 +1484,25 @@ Nach der Buchung bekommt sie eine E-Mail mit Kalenderdatei und ihre eigene Seite
 
 - Kommt keine E-Mail an, hilft ein Blick in den Spam-Ordner.
 
+<a id="prepare"></a>
+
+### Termin vorbereiten und abschließen
+
+Vom ersten Klick bis zur Vereinbarung läuft alles über die Terminseite.
+
+**So geht’s**
+
+1. Unter **Mehr Einstellungen** legst du bis zu fünf Fragen an und erlaubst Dateien.
+2. Vor dem Gespräch schlägt **Themen** aus den Antworten die Punkte für das Treffen vor.
+3. Mit **Ich verspäte mich** sagen beide Seiten Bescheid; trifft es den nächsten Termin, entscheidet diese Person über den späteren Beginn.
+4. **Per Video antworten** schickt bis zu 90 Sekunden; hilft das, sagt die Person mit einem Tipp ab.
+5. Nach dem Treffen sendest du unter **Vereinbarung**, was beschlossen wurde; die Person bestätigt es und kann es als PDF sichern.
+
+**Gut zu wissen**
+
+- Wer es wünscht, erfährt von frei werdenden früheren Zeiten und hat 30 Minuten zum Annehmen.
+- Die Seite lässt sich in eigene Websites einbetten und in weitere Sprachen übersetzen.
+
 ## Für die Verwaltung
 
 <a id="connections"></a>

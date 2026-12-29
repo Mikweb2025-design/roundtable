@@ -2,13 +2,14 @@
 // The public booking pages. Loaded on their own: nothing of the app comes with them.
 import { render } from 'preact'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
+import { Asks, Extras, filmOf, type Ask, type More } from './book-more'
 import { boot, lang, locale, n, root, speak, t, token as csrf, url, type Words } from './nc'
 
 type Place = 'video' | 'phone' | 'onsite'
 type State = 'hold' | 'asked' | 'booked' | 'done' | 'off' | 'denied' | 'lapsed'
 type Host = { name: string, photo: boolean }
-type Info = { title: string, about: string, place: Place, placeText: string, mins: number, accent: string, brand: boolean, host: Host, zone: string, from: number, to: number, checkMail: boolean, approve: boolean }
-type View = { state: State, start: number, end: number, mins: number, title: string, place: Place, placeText: string, accent: string, brand: boolean, host: Host, slug: string, clientName: string, zone: string, hostZone: string, join: string | null, canMove: boolean, canCancel: boolean, holdUntil: number, reason: string }
+type Info = { title: string, about: string, place: Place, placeText: string, mins: number, accent: string, brand: boolean, host: Host, zone: string, from: number, to: number, checkMail: boolean, approve: boolean, asks: Ask[], words: Record<string, { title: string, about: string, asks: string[] }>, waits: boolean }
+type View = { state: State, start: number, end: number, mins: number, title: string, place: Place, placeText: string, accent: string, brand: boolean, host: Host, slug: string, clientName: string, zone: string, hostZone: string, join: string | null, canMove: boolean, canCancel: boolean, holdUntil: number, reason: string } & More
 type Key = { token: string, code: string, fresh: boolean }
 
 /** The door opens this long before the start. */
@@ -43,6 +44,10 @@ function explain(key: string, ticket: boolean): string {
 		case 'calendar_down': return t('The calendar cannot be read at the moment. Please try again in a few minutes.')
 		case 'mail_bad': return t('This email address does not look right. Please check it.')
 		case 'name_missing': return t('Please enter your name.')
+		case 'answer_missing': return t('Please answer the questions that are not marked as optional.')
+		case 'bad_file': return t('This kind of file cannot be sent. Documents and pictures work.')
+		case 'too_big': return t('This file is too large: at most 10 MB.')
+		case 'not_stored': return t('The file could not be stored. Please try again later.')
 		case 'bad_input': return t('Something in the form could not be read. Please check your entries and try again.')
 		case 'many': return t('Too many attempts in a short time. Please wait a few minutes and try again.')
 		case 'offline': return t('No connection. Check your network and try again.')
@@ -141,8 +146,8 @@ function Alert({ text, retry }: { text: string, retry?: () => void }) {
 	return <div role="alert" class="bk-alert-slot">{text && <div class="bk-alert"><p>{text}</p>{retry && <button type="button" class="bk-btn" onClick={retry}>{t('Try again')}</button>}</div>}</div>
 }
 
-function Frame({ accent, brand, children }: { accent: string, brand: boolean, children: any }) {
-	return <div class="bk" style={colours(accent) as any}>
+function Frame({ accent, brand, embed, children }: { accent: string, brand: boolean, embed?: boolean, children: any }) {
+	return <div class={'bk' + (embed ? ' embed' : '')} style={colours(accent) as any}>
 		<main>{children}</main>
 		{brand && <footer>{t('Provided with Round Table')}</footer>}
 	</div>
@@ -329,6 +334,9 @@ function Booking({ slug, onDone }: { slug: string, onDone: (k: Key) => void }) {
 	const [error, setError] = useState('')
 	const [stamp, setStamp] = useState(0)
 	const [sent, setSent] = useState(false)
+	const [answers, setAnswers] = useState<string[]>([])
+	// inside another website the card stands alone, and the ticket opens in a tab of its own
+	const embed = !!(boot() as { embed?: boolean }).embed
 	// on a phone the form is below the times: bring it into view once a time is chosen
 	useEffect(() => { if (start !== null && matchMedia('(max-width: 479px)').matches) document.querySelector('.bk-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }, [start])
 
@@ -346,11 +354,12 @@ function Booking({ slug, onDone }: { slug: string, onDone: (k: Key) => void }) {
 		e.preventDefault()
 		if (busy || start === null) return
 		const form = e.target as HTMLFormElement
-		const bad = !name.trim() ? ['name', 'name_missing'] : !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail.trim()) ? ['mail', 'mail_bad'] : null
+		const missed = info.asks.findIndex((a, i) => a.required && !answers[i]?.trim())
+		const bad = !name.trim() ? ['name', 'name_missing'] : !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail.trim()) ? ['mail', 'mail_bad'] : missed >= 0 ? ['ask' + missed, 'answer_missing'] : null
 		if (bad) { setError(explain(bad[1], false)); form.querySelector<HTMLInputElement>(`[name="${bad[0]}"]`)?.focus(); return }
 		setBusy(true); setError('')
 		try {
-			const r = await json<{ token: string, code: string, state: State }>(`/api/book/${encodeURIComponent(slug)}`, { start, name: name.trim(), mail: mail.trim(), note: note.trim(), zone, lang: lang(), site })
+			const r = await json<{ token: string, code: string, state: State }>(`/api/book/${encodeURIComponent(slug)}`, { start, name: name.trim(), mail: mail.trim(), note: note.trim(), zone, lang: lang(), site, answers: info.asks.map((_, i) => answers[i] ?? '') })
 			if (r.state === 'hold') { setSent(true); setBusy(false) }
 			else onDone({ token: r.token, code: r.code, fresh: true })
 		} catch (x) {
@@ -360,9 +369,11 @@ function Booking({ slug, onDone }: { slug: string, onDone: (k: Key) => void }) {
 		}
 	}
 
-	return <Frame accent={info.accent} brand={info.brand}>
+	// the host's own words in the visitor's language, where they exist
+	const words = info.words[(navigator.language || '').slice(0, 2).toLowerCase()]
+	return <Frame accent={info.accent} brand={info.brand && !embed} embed={embed}>
 		<div class="bk-card">
-			<Head host={info.host} slug={slug} title={info.title} mins={info.mins} place={info.place} placeText={info.placeText} about={info.about} />
+			<Head host={info.host} slug={slug} title={words?.title || info.title} mins={info.mins} place={info.place} placeText={info.placeText} about={words?.about || info.about} />
 			<Zone zone={zone} onChange={(z) => { setZone(z); setStart(null) }} />
 			{(error && start === null) && <Alert text={error} />}
 			<Picker slug={slug} mins={info.mins} from={info.from} to={info.to} zone={zone} hostZone={info.zone} value={start} onPick={(s) => { setStart(s); if (s !== null) setError('') }} stamp={stamp} />
@@ -372,6 +383,7 @@ function Booking({ slug, onDone }: { slug: string, onDone: (k: Key) => void }) {
 				<label><span>{t('Name')}</span><input name="name" autocomplete="name" maxLength={100} required value={name} onInput={(e) => setName((e.target as HTMLInputElement).value)} /></label>
 				<label><span>{t('Email')}</span><input name="mail" type="email" autocomplete="email" maxLength={200} required value={mail} onInput={(e) => setMail((e.target as HTMLInputElement).value)} /></label>
 				<label class="wide"><span>{t('Message (optional)')}</span><textarea name="note" rows={3} maxLength={1000} value={note} onInput={(e) => setNote((e.target as HTMLTextAreaElement).value)} /></label>
+				<Asks asks={info.asks} shown={words?.asks ?? []} values={answers} set={setAnswers} />
 				<div class="bk-trap" aria-hidden="true"><label>Website<input name="site" tabIndex={-1} autocomplete="off" value={site} onInput={(e) => setSite((e.target as HTMLInputElement).value)} /></label></div>
 				<Alert text={error} />
 				<p class="bk-soft wide">{info.checkMail ? t('You will receive an email. The appointment only counts once you have confirmed it there.') : info.approve ? t('Your host confirms each request. You will receive an email with the answer.') : t('You will receive the confirmation by email.')}</p>
@@ -517,6 +529,17 @@ function Mine({ booking }: { booking: Key }) {
 		}
 		setBusy(false)
 	}
+	const upload = async (file: File) => {
+		setError(''); setSaid('')
+		const form = new FormData()
+		form.append('code', booking.code); form.append('file', file)
+		try {
+			const r = await fetch(url(`${path}/file`), { method: 'POST', credentials: 'same-origin', body: form, headers: csrf() ? { requesttoken: csrf() } : {} })
+			const j = await r.json().catch(() => null)
+			if (!r.ok) throw new Failed(j?.error ?? (r.status === 413 ? 'too_big' : r.status === 429 ? 'many' : 'server'))
+			setView(j); setSaid(t('{name} has been sent.', { name: file.name }))
+		} catch (e) { setError(explain(keyOf(e), true)) }
+	}
 	const calendar = async () => {
 		setError('')
 		try {
@@ -553,6 +576,7 @@ function Mine({ booking }: { booking: Key }) {
 			<p class="bk-said" role="status">{said}</p>
 			<Alert text={error} />
 
+			<Extras view={view} now={now} busy={busy} act={act} upload={upload} film={filmOf(booking.token, booking.code, csrf())} when={(s) => format(z, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }, s)} />
 			{state === 'booked' && view.place === 'video' && now < view.start - EARLY && <Devices />}
 
 			{live && mode === '' && <div class="bk-acts">
@@ -598,10 +622,12 @@ function Page() {
 	useEffect(() => { const turn = () => location.reload(); window.addEventListener('hashchange', turn); return () => window.removeEventListener('hashchange', turn) }, [])
 	const done = (k: Key) => {
 		try { sessionStorage.setItem('roundtable.fresh', k.token) } catch { /* private window */ }
-		history.replaceState(null, '', url(`/booking/${encodeURIComponent(k.token)}`) + '#c=' + encodeURIComponent(k.code))
+		if (!(given as { embed?: boolean }).embed) history.replaceState(null, '', url(`/booking/${encodeURIComponent(k.token)}`) + '#c=' + encodeURIComponent(k.code))
 		setBooking(k)
 		document.querySelector('.bk')?.scrollTo(0, 0)
 	}
+	// Inside another website no cookie comes along, so the appointment is looked after in a tab of its own.
+	if (booking && (given as { embed?: boolean }).embed) return <Frame accent="" brand={false} embed><section class="bk-card bk-note" role="status"><h1>{t('Your appointment is booked')}</h1><p>{t('You will receive the confirmation by email.')}</p><a class="bk-btn go" href={url(`/booking/${encodeURIComponent(booking.token)}`) + '#c=' + encodeURIComponent(booking.code)} target="_blank" rel="noopener">{t('Open your appointment')}</a></section></Frame>
 	if (booking) return <Mine key={booking.token} booking={booking} />
 	return <Booking slug={given.book ?? ''} onDone={done} />
 }

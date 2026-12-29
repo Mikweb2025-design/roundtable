@@ -1,22 +1,23 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The host side of the appointments: what is coming, and the kinds of appointment others can book.
 import { useEffect, useRef, useState } from 'preact/hooks'
+import { Brought, KindMore, MoreActs, freshExtra, type Extra, type PageExtra } from './bookings-more'
 import { day, locale, t, time, when } from './nc'
 import { call } from './room'
 import { Icon, Modal, Switch, explain, focus, toast } from './ui'
 
 type State = 'hold' | 'asked' | 'booked' | 'done' | 'off' | 'denied' | 'lapsed'
-type Booking = { id: number, pageId: number, title: string, state: State, start: number, end: number, clientName: string, clientMail: string, note: string, place: string, join: string | null, post: 'wait' | 'sent' | 'failed' }
+type Booking = { id: number, pageId: number, title: string, state: State, start: number, end: number, clientName: string, clientMail: string, note: string, place: string, join: string | null, post: 'wait' | 'sent' | 'failed' } & Extra
 type Range = [string, string]
 type Hours = Record<string, Range[]>
-type Page = { id: number, slug: string, link: string, title: string, about: string, place: 'video' | 'phone' | 'onsite', placeText: string, mins: number, step: number, padBefore: number, padAfter: number, notice: number, horizon: number, dayMax: number, zone: string, hours: Hours, closed: [string, string][], cals: string[] | null, accent: string, approve: boolean, checkMail: boolean, brand: boolean, on: boolean, keepDays: number }
+type Page = { id: number, slug: string, link: string, title: string, about: string, place: 'video' | 'phone' | 'onsite', placeText: string, mins: number, step: number, padBefore: number, padAfter: number, notice: number, horizon: number, dayMax: number, zone: string, hours: Hours, closed: [string, string][], cals: string[] | null, accent: string, approve: boolean, checkMail: boolean, brand: boolean, on: boolean, keepDays: number } & PageExtra
 type Pages = { pages: Page[], allowed: boolean, warn: { mail: boolean, calendar: boolean } }
 type Draft = Omit<Page, 'id' | 'slug' | 'link'>
 
 const DAYS = ['1', '2', '3', '4', '5', '6', '7']
 const fresh = (): Draft => ({
 	title: '', about: '', place: 'video', placeText: '', mins: 30, step: 30, padBefore: 0, padAfter: 0, notice: 240, horizon: 60, dayMax: 0, zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-	hours: Object.fromEntries(DAYS.map((d) => [d, +d < 6 ? [['09:00', '17:00']] : []])), closed: [], cals: null, accent: '#3f6fd8', approve: false, checkMail: false, brand: false, on: true, keepDays: 90,
+	hours: Object.fromEntries(DAYS.map((d) => [d, +d < 6 ? [['09:00', '17:00']] : []])), closed: [], cals: null, accent: '#3f6fd8', approve: false, checkMail: false, brand: false, on: true, keepDays: 90, ...freshExtra(),
 })
 
 /** A missing appointment must not be explained as a missing room. */
@@ -30,7 +31,7 @@ const copy = (link: string) => { void (navigator.clipboard?.writeText(link) ?? P
 
 /* ---------- what is coming ---------- */
 
-function Row({ b, past, enter, act, move, stop }: { b: Booking, past?: boolean, enter: (join: string) => void, act: (b: Booking, what: 'accept' | 'resend') => Promise<unknown>, move: (b: Booking) => void, stop: (b: Booking, what: 'deny' | 'off') => void }) {
+function Row({ b, past, enter, act, move, stop, reload }: { reload: () => void, b: Booking, past?: boolean, enter: (join: string) => void, act: (b: Booking, what: 'accept' | 'resend') => Promise<unknown>, move: (b: Booking) => void, stop: (b: Booking, what: 'deny' | 'off') => void }) {
 	const [busy, setBusy] = useState(false)
 	const go = (what: 'accept' | 'resend') => { setBusy(true); void act(b, what).then(() => setBusy(false)) }
 	const over = b.state === 'off' || b.state === 'denied' || b.state === 'lapsed'
@@ -43,10 +44,13 @@ function Row({ b, past, enter, act, move, stop }: { b: Booking, past?: boolean, 
 				<small>{b.title}{b.place ? ` · ${placeName(b.place as Page['place'])}` : ''}</small>
 				{b.clientMail && <small><a href={'mailto:' + b.clientMail}>{b.clientMail}</a></small>}
 				{b.note && <p class="note">{b.note}</p>}
+				<Brought b={b} />
 				{label && <em class="tag">{label}</em>}
 			</div>
 		</div>
+		{(past && b.room) && <div class="acts"><MoreActs b={b} past done={reload} /></div>}
 		{!past && <div class="acts">
+			<MoreActs b={b} done={reload} />
 			{b.state === 'asked' && <><button class="rtv-btn s go" disabled={busy} onClick={() => go('accept')}>{t('Accept')}</button><button class="rtv-btn s" onClick={() => stop(b, 'deny')}>{t('Decline')}</button></>}
 			{b.state === 'booked' && b.join && <button class="rtv-btn s go" onClick={() => enter(b.join!)}>{t('Join')}</button>}
 			{!over && b.state !== 'hold' && <button class="rtv-btn s" onClick={() => move(b)}>{t('Move')}</button>}
@@ -196,6 +200,7 @@ function Kind({ page, close, done }: { page: Page | null, close: () => void, don
 				})}</fieldset>}
 				<label class="f colour"><span>{t('Colour of the page')}</span><input type="color" value={d.accent} onInput={(e) => put('accent', e.currentTarget.value)} /></label>
 				<Switch on={d.brand} set={(v) => put('brand', v)} label={t('Show “Round Table” on the page')} />
+				<KindMore d={d} put={put as any} id={page?.id ?? null} link={page?.link ?? ''} />
 				<Num label={t('Remove names and mail addresses after (days)')} value={d.keepDays} min={1} max={3650} set={(v) => put('keepDays', v)} />
 			</div>}
 			{sure && <p class="warn" role="alert">{t('Its link stops working. Press again to delete it.')}</p>}
@@ -230,7 +235,7 @@ export function BookingsView({ open, back }: { open: (token: string, join?: bool
 	// Requests that wait for an answer come first; a mail that did not leave keeps a called-off one in sight.
 	const coming = (list ?? []).filter((b) => b.state === 'hold' || b.state === 'asked' || b.state === 'booked' || b.post === 'failed')
 		.sort((a, b) => (a.state === 'asked' ? 0 : 1) - (b.state === 'asked' ? 0 : 1) || a.start - b.start)
-	const rows = { enter, act, move: setMove, stop: (b: Booking, what: 'deny' | 'off') => setStop({ b, what }) }
+	const rows = { enter, act, reload: load, move: setMove, stop: (b: Booking, what: 'deny' | 'off') => setStop({ b, what }) }
 	const make = () => setKind({ page: null })
 	return <main class="rtv-home rtv-bk">
 		<header>

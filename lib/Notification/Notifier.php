@@ -114,6 +114,9 @@ class Notifier implements INotifier {
 			'bookAsk' => $l->t('%1$s asks for an appointment', [$who]),
 			'bookMove' => $l->t('%1$s moved an appointment', [$who]),
 			'bookOff' => $l->t('%1$s cancelled an appointment', [$who]),
+			'bookFile' => $l->t('%1$s added a file to an appointment', [$who]),
+			'bookLate' => $l->t('%1$s is running late', [$who]),
+			'bookAgree' => $l->t('%1$s confirmed what was agreed', [$who]),
 			default => throw new UnknownNotificationException(),
 		};
 		$link = $this->urls->linkToRouteAbsolute('roundtable.page.index') . '#bookings';

@@ -2576,6 +2576,40 @@
 						"bookpick",
 						"bookticket"
 					]
+				},
+				{
+					"id": "prepare",
+					"pics": [],
+					"de": {
+						"title": "Termin vorbereiten und abschließen",
+						"what": "Vom ersten Klick bis zur Vereinbarung läuft alles über die Terminseite.",
+						"how": [
+							"Unter **Mehr Einstellungen** legst du bis zu fünf Fragen an und erlaubst Dateien.",
+							"Vor dem Gespräch schlägt **Themen** aus den Antworten die Punkte für das Treffen vor.",
+							"Mit **Ich verspäte mich** sagen beide Seiten Bescheid; trifft es den nächsten Termin, entscheidet diese Person über den späteren Beginn.",
+							"**Per Video antworten** schickt bis zu 90 Sekunden; hilft das, sagt die Person mit einem Tipp ab.",
+							"Nach dem Treffen sendest du unter **Vereinbarung**, was beschlossen wurde; die Person bestätigt es und kann es als PDF sichern."
+						],
+						"good": [
+							"Wer es wünscht, erfährt von frei werdenden früheren Zeiten und hat 30 Minuten zum Annehmen.",
+							"Die Seite lässt sich in eigene Websites einbetten und in weitere Sprachen übersetzen."
+						]
+					},
+					"en": {
+						"title": "Preparing and closing an appointment",
+						"what": "From the first click to what was agreed, everything goes through the appointment page.",
+						"how": [
+							"Under **More settings** you add up to five questions and allow files.",
+							"Before the talk, **Topics** proposes the points of the meeting from the answers.",
+							"With **I’m late** either side says so; if it hits your next appointment, that person decides about the later start.",
+							"**Answer by video** sends up to 90 seconds; if it helps, they cancel with one tap.",
+							"After the meeting you send what was decided under **Agreement**; they confirm it and can save it as PDF."
+						],
+						"good": [
+							"Who wishes hears about earlier times that become free and has 30 minutes to take one.",
+							"The page can be shown inside your own websites and translated into more languages."
+						]
+					}
 				}
 			]
 		},

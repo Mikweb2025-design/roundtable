@@ -31,6 +31,7 @@ class BookController extends Base {
 		private BookingService $bookings,
 		private BookMail $mail,
 		private IAvatarManager $avatars,
+		private \OCA\RoundTable\Service\BookExtraService $extra,
 	) {
 		parent::__construct(Application::APP_ID, $request);
 	}
@@ -72,13 +73,18 @@ class BookController extends Base {
 		return $this->answer(fn () => ['slots' => $this->bookings->free($this->bookings->openPage($slug), $from, $to)]);
 	}
 
+	// Also from a page that shows this one inside itself, where no cookie comes along. A foreign form cannot send JSON.
 	#[PublicPage]
 	#[NoAdminRequired]
+	#[NoCSRFRequired]
 	#[AnonRateLimit(limit: 6, period: 600)]
 	#[UserRateLimit(limit: 20, period: 600)]
 	#[BruteForceProtection(action: 'roundtable')]
-	public function book(string $slug, int $start = 0, string $name = '', string $mail = '', string $note = '', string $zone = '', string $lang = '', string $site = ''): JSONResponse {
-		$in = ['start' => $start, 'name' => $name, 'mail' => $mail, 'note' => $note, 'zone' => $zone, 'lang' => $lang, 'site' => $site];
+	public function book(string $slug, int $start = 0, string $name = '', string $mail = '', string $note = '', string $zone = '', string $lang = '', string $site = '', array $answers = []): JSONResponse {
+		if (!str_starts_with($this->request->getHeader('Content-Type'), 'application/json')) {
+			return new JSONResponse(['error' => 'bad_input'], 400);
+		}
+		$in = ['start' => $start, 'name' => $name, 'mail' => $mail, 'note' => $note, 'zone' => $zone, 'lang' => $lang, 'site' => $site, 'answers' => $answers];
 		return $this->answer(fn () => $this->bookings->book($slug, $in));
 	}
 
@@ -92,6 +98,7 @@ class BookController extends Base {
 
 	#[PublicPage]
 	#[NoAdminRequired]
+	#[NoCSRFRequired]
 	#[AnonRateLimit(limit: 40, period: 60)]
 	#[UserRateLimit(limit: 60, period: 60)]
 	#[BruteForceProtection(action: 'roundtable')]
@@ -136,6 +143,108 @@ class BookController extends Base {
 	#[BruteForceProtection(action: 'roundtable')]
 	public function off(string $token, #[\SensitiveParameter] string $code = '', string $reason = ''): JSONResponse {
 		return $this->mine($token, $code, fn ($page, $b) => $this->bookings->off($page, $b, 'client', $reason));
+	}
+
+	#[PublicPage]
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	#[AnonRateLimit(limit: 10, period: 600)]
+	#[UserRateLimit(limit: 30, period: 600)]
+	#[BruteForceProtection(action: 'roundtable')]
+	public function late(string $token, #[\SensitiveParameter] string $code = '', int $minutes = 0): JSONResponse {
+		return $this->mine($token, $code, fn ($page, $b) => $this->extra->lateClient($page, $b, $minutes));
+	}
+
+	#[PublicPage]
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	#[AnonRateLimit(limit: 10, period: 600)]
+	#[UserRateLimit(limit: 30, period: 600)]
+	#[BruteForceProtection(action: 'roundtable')]
+	public function accept(string $token, #[\SensitiveParameter] string $code = ''): JSONResponse {
+		return $this->mine($token, $code, fn ($page, $b) => $this->extra->accept($page, $b));
+	}
+
+	#[PublicPage]
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	#[AnonRateLimit(limit: 10, period: 600)]
+	#[UserRateLimit(limit: 30, period: 600)]
+	#[BruteForceProtection(action: 'roundtable')]
+	public function agree(string $token, #[\SensitiveParameter] string $code = '', int $shared = 0): JSONResponse {
+		return $this->mine($token, $code, fn ($page, $b) => $this->extra->agree($page, $b, $shared));
+	}
+
+	#[PublicPage]
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	#[AnonRateLimit(limit: 20, period: 600)]
+	#[UserRateLimit(limit: 60, period: 600)]
+	#[BruteForceProtection(action: 'roundtable')]
+	public function unfile(string $token, #[\SensitiveParameter] string $code = '', int $id = 0): JSONResponse {
+		return $this->mine($token, $code, fn ($page, $b) => $this->extra->unload($b, $id));
+	}
+
+	#[PublicPage]
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	#[AnonRateLimit(limit: 20, period: 600)]
+	#[UserRateLimit(limit: 60, period: 600)]
+	#[BruteForceProtection(action: 'roundtable')]
+	public function wait(string $token, #[\SensitiveParameter] string $code = '', bool $on = false): JSONResponse {
+		return $this->mine($token, $code, fn ($page, $b) => $this->extra->wait($page, $b, $on));
+	}
+
+	#[PublicPage]
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	#[AnonRateLimit(limit: 10, period: 600)]
+	#[UserRateLimit(limit: 30, period: 600)]
+	#[BruteForceProtection(action: 'roundtable')]
+	public function earlier(string $token, #[\SensitiveParameter] string $code = '', bool $take = false): JSONResponse {
+		return $this->mine($token, $code, fn ($page, $b) => $this->extra->earlier($page, $b, $take));
+	}
+
+	#[PublicPage]
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	#[AnonRateLimit(limit: 10, period: 600)]
+	#[UserRateLimit(limit: 30, period: 600)]
+	#[BruteForceProtection(action: 'roundtable')]
+	public function helped(string $token, #[\SensitiveParameter] string $code = ''): JSONResponse {
+		return $this->mine($token, $code, fn ($page, $b) => $this->extra->helped($page, $b));
+	}
+
+	#[PublicPage]
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	#[AnonRateLimit(limit: 20, period: 600)]
+	#[UserRateLimit(limit: 40, period: 600)]
+	#[BruteForceProtection(action: 'roundtable')]
+	public function video(string $token, #[\SensitiveParameter] string $code = ''): Response {
+		try {
+			[, $b] = $this->bookings->find($token, $code);
+			[$data, $type] = $this->extra->video($b);
+		} catch (Refused $e) {
+			return new JSONResponse(['error' => $e->getMessage()], $e->getCode());
+		}
+		return new DataDownloadResponse($data, 'video', $type);
+	}
+
+	#[PublicPage]
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	#[AnonRateLimit(limit: 15, period: 600)]
+	#[UserRateLimit(limit: 30, period: 600)]
+	#[BruteForceProtection(action: 'roundtable')]
+	public function file(string $token, #[\SensitiveParameter] string $code = ''): JSONResponse {
+		return $this->mine($token, $code, function ($page, $b) {
+			$f = $this->request->getUploadedFile('file');
+			if (!is_array($f) || ($f['error'] ?? 1) !== 0 || !is_uploaded_file($f['tmp_name'])) {
+				throw new Refused(($f['error'] ?? 0) === 1 ? 'too_big' : 'bad_file', 400);
+			}
+			return $this->extra->upload($page, $b, (string)$f['name'], $f['tmp_name'], (int)$f['size']);
+		});
 	}
 
 	#[PublicPage]

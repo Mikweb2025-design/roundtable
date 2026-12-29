@@ -40,7 +40,9 @@ class PageService {
 			'padBefore' => $p['pad_before'], 'padAfter' => $p['pad_after'], 'notice' => $p['notice'], 'horizon' => $p['horizon'], 'dayMax' => $p['day_max'],
 			'zone' => $p['zone'], 'hours' => (object)(json_decode($p['hours'], true) ?: []), 'closed' => json_decode($p['closed'] ?: '[]', true) ?: [],
 			'cals' => json_decode($p['cals'] ?: 'null', true), 'accent' => $p['accent'], 'approve' => $p['approve'] === 1, 'checkMail' => $p['check_mail'] === 1,
-			'brand' => $p['brand'] === 1, 'on' => $p['state'] === 'on', 'keepDays' => $p['keep_days']];
+			'brand' => $p['brand'] === 1, 'on' => $p['state'] === 'on', 'keepDays' => $p['keep_days'],
+			'asks' => json_decode($p['asks'] ?: '[]', true) ?: [], 'uploads' => $p['uploads'] === 1, 'embed' => $p['embed'] ?? '', 'waits' => $p['waits'] === 1,
+			'words' => (object)(json_decode($p['words'] ?: '{}', true) ?: [])];
 	}
 
 	public function mine(string $uid, int $id): array {
@@ -58,7 +60,7 @@ class PageService {
 		$row = ['uid' => $uid, 'slug' => $this->random->generate(12, RoomService::ALPHABET), 'title' => '', 'about' => '', 'place' => 'video', 'place_text' => '',
 			'mins' => 30, 'step' => 30, 'pad_before' => 0, 'pad_after' => 0, 'notice' => 240, 'horizon' => 60, 'day_max' => 0, 'zone' => $zone,
 			'hours' => json_encode(self::WORKDAYS), 'closed' => '[]', 'cals' => '', 'accent' => '#2f5bd7', 'approve' => 0, 'check_mail' => 0, 'brand' => 1,
-			'state' => 'off', 'keep_days' => 90, 'created_at' => time()];
+			'state' => 'off', 'keep_days' => 90, 'created_at' => time(), 'asks' => '[]', 'uploads' => 0, 'embed' => '', 'waits' => 1, 'words' => '{}'];
 		$row = $this->filled($row, $in + ['on' => true]);
 		if ($row['title'] === '') {
 			throw new Refused('name_missing', 400);
@@ -159,7 +161,47 @@ class PageService {
 		if ($has('accent')) {
 			$row['accent'] = preg_match('/^#[0-9a-f]{6}$/i', (string)$in['accent']) ? strtolower($in['accent']) : throw $bad();
 		}
-		foreach (['approve' => 'approve', 'checkMail' => 'check_mail', 'brand' => 'brand'] as $k => $col) {
+		if ($has('asks')) {
+			$out = [];
+			foreach (array_slice((array)$in['asks'], 0, 5) as $a) {
+				$q = RoomService::clean((string)($a['q'] ?? ''), 200);
+				$type = (string)($a['type'] ?? 'text');
+				if ($q === '' || !in_array($type, ['text', 'choice', 'yesno'], true)) {
+					continue;
+				}
+				$opts = array_values(array_slice(array_unique(array_filter(array_map(fn ($o) => RoomService::clean(is_string($o) ? $o : '', 80), (array)($a['opts'] ?? [])), fn ($o) => $o !== '')), 0, 8));
+				if ($type === 'choice' && count($opts) < 2) {
+					throw $bad();
+				}
+				$out[] = ['q' => $q, 'type' => $type, 'opts' => $type === 'choice' ? $opts : [], 'required' => !empty($a['required'])];
+			}
+			if (array_column($out, 'q') !== array_column(json_decode($row['asks'] ?: '[]', true) ?: [], 'q')) {
+				$words = json_decode($row['words'] ?: '{}', true) ?: [];
+				$row['words'] = json_encode((object)array_map(fn ($w) => ['asks' => []] + $w, $words));
+			}
+			$row['asks'] = json_encode($out);
+		}
+		if ($has('embed')) {
+			// Only whole sites with https, one per word; anything else is left out.
+			$sites = [];
+			foreach (preg_split('/[\s,;]+/', strtolower((string)$in['embed']), -1, PREG_SPLIT_NO_EMPTY) as $site) {
+				if (preg_match('#^(?:https://)?((?:\*\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)+(?::\d{2,5})?)/?$#', $site, $m)) {
+					$sites[] = 'https://' . $m[1];
+				}
+			}
+			$row['embed'] = implode(' ', array_slice(array_unique($sites), 0, 10));
+		}
+		if ($has('words')) {
+			$out = [];
+			foreach (array_slice((array)$in['words'], 0, 8, true) as $lang => $w) {
+				if (preg_match('/^[a-z]{2}$/', (string)$lang) && is_array($w)) {
+					$out[$lang] = ['title' => RoomService::clean((string)($w['title'] ?? ''), 200), 'about' => RoomService::clean((string)($w['about'] ?? ''), 2000),
+						'asks' => array_map(fn ($q) => RoomService::clean(is_string($q) ? $q : '', 200), array_slice(array_values((array)($w['asks'] ?? [])), 0, 5))];
+				}
+			}
+			$row['words'] = json_encode((object)$out);
+		}
+		foreach (['approve' => 'approve', 'checkMail' => 'check_mail', 'brand' => 'brand', 'uploads' => 'uploads', 'waits' => 'waits'] as $k => $col) {
 			if ($has($k)) {
 				$row[$col] = empty($in[$k]) ? 0 : 1;
 			}

@@ -150,3 +150,29 @@
 #roundtable .bk .bk-ticket .facts :is(dt, dd) { display: block; float: none; clear: none; width: auto; text-align: start; }
 /* Nextcloud also restyles every list to choose from. */
 #roundtable .bk .bk-zone select { -webkit-appearance: auto; appearance: auto; height: 46px; min-height: 0; margin: 0; padding: 0 12px; line-height: normal; background-image: none; }
+
+/* questions, files, running late, what was agreed */
+#roundtable .bk .bk-ask { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
+#roundtable .bk .bk-ask legend { float: left; width: 100%; text-align: start; font-size: 14px; font-weight: 600; padding: 0 0 6px; }
+#roundtable .bk .bk-ask label { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border: 1px solid var(--edge); border-radius: 12px; font-weight: 500; cursor: pointer; }
+#roundtable .bk :is(.bk-ask, .bk-switch) input { width: 18px; height: 18px; min-height: 0; margin: 0; flex: none; accent-color: var(--acc); -webkit-appearance: auto; appearance: auto; opacity: 1; position: static; }
+.bk .bk-box { display: grid; justify-items: start; gap: 10px; border: 1px solid var(--line); border-radius: 16px; padding: 16px; min-width: 0; }
+.bk .bk-box.new { border-color: var(--acc); background: color-mix(in srgb, var(--acc) 7%, transparent); }
+#roundtable .bk .bk-box :is(h3, h4) { margin: 0; font-size: 16px; font-weight: 650; color: inherit; }
+#roundtable .bk .bk-box h4 { font-size: 13px; color: var(--soft); }
+.bk .bk-box video { width: 100%; border-radius: 12px; background: #000; }
+#roundtable .bk .bk-box button[aria-pressed=true] { background: var(--acc); color: var(--on); }
+#roundtable .bk .bk-files { width: 100%; display: grid; gap: 4px; }
+.bk .bk-files li { display: flex; align-items: center; justify-content: space-between; gap: 8px; overflow-wrap: anywhere; }
+#roundtable .bk .bk-box.deal ul { list-style: disc; padding-inline-start: 18px; display: grid; gap: 4px; }
+#roundtable .bk .bk-box.deal li { list-style: disc; overflow-wrap: anywhere; }
+.bk .bk-ok { font-weight: 650; }
+#roundtable .bk .bk-switch { display: flex; align-items: center; gap: 10px; font-weight: 500; min-height: 44px; cursor: pointer; }
+/* inside another website: only the card */
+#roundtable .bk.embed { background: transparent; }
+#roundtable .bk.embed main { padding: 6px; margin: 0 auto; }
+@media print {
+	#roundtable .bk { position: static; overflow: visible; background: #fff; color: #000; }
+	#roundtable .bk :is(.bk-acts, .bk-test, .bk-door, .bk-switch, footer, button) { display: none !important; }
+	#roundtable .bk .bk-card { box-shadow: none; border: 0; }
+}

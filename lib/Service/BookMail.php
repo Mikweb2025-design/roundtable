@@ -94,6 +94,44 @@ class BookMail {
 		return $ok;
 	}
 
+	/** A short word to the client: somebody is late, a later time is offered, or what was agreed is ready. */
+	public function note(#[\SensitiveParameter] array $b, array $page, string $what, int $minutes): bool {
+		$host = $this->users->get($b['uid']);
+		$name = $host?->getDisplayName() ?? $b['uid'];
+		if ($what === 'clientLate') {
+			$mail = $host?->getEMailAddress();
+			if (!$mail) {
+				return false;
+			}
+			$l = $this->l10n->get('roundtable', $this->l10n->getUserLanguage($host));
+			$t = $this->mailer->createEMailTemplate('roundtable.booking');
+			$subject = $l->t('%1$s will be %2$s minutes late', [$b['client_name'], (string)$minutes]);
+			$t->setSubject($subject);
+			$t->addHeader();
+			$t->addHeading($subject);
+			$t->addFooter('', $l->getLanguageCode());
+			return $this->post($mail, $host->getDisplayName(), $t, null, null, false);
+		}
+		$l = $this->l10n->get('roundtable', $b['lang']);
+		$tz = $this->zone($b['client_zone'] ?: $page['zone']);
+		[$subject, $line] = match ($what) {
+			'hostLate' => [$l->t('%1$s will be %2$s minutes late', [$name, (string)$minutes]), $l->t('Thank you for your patience. The appointment stays.')],
+			'offer' => [$l->t('%s is running late: a later time for you?', [$name]), $l->t('%1$s can start at %2$s instead. Nothing changes unless you accept on your page.', [$name, $this->dates->formatTime($b['offer'], 'short', $tz, $l)])],
+			'deal' => [$l->t('What was agreed with %s', [$name]), $l->t('Please read it and confirm it on your page.')],
+			'earlier' => [$l->t('An earlier time with %s is free', [$name]), $l->t('%1$s is yours if you take it within 30 minutes. Otherwise your appointment stays as it is.', [$this->dates->formatDateTime($b['earlier'], 'long', 'short', $tz, $l)])],
+			'video' => [$l->t('%s has recorded a short video for you', [$name]), $l->t('Perhaps it answers your question. Watch it on your page and decide whether you still want to talk.')],
+		};
+		$t = $this->mailer->createEMailTemplate('roundtable.booking');
+		$t->setSubject($subject);
+		$t->addHeader();
+		$t->addHeading($page['title']);
+		$t->addBodyText($l->t('Hello %s,', [$b['client_name']]));
+		$t->addBodyText($line);
+		$t->addBodyButton($l->t('Open your appointment'), $this->link($b));
+		$t->addFooter('', $l->getLanguageCode());
+		return $this->post($b['client_mail'], $b['client_name'], $t, $host, null, false);
+	}
+
 	/** @param string $what booked, asked, moved, off */
 	public function host(array $b, array $page, string $what): bool {
 		$host = $this->users->get($b['uid']);

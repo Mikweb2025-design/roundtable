@@ -1484,6 +1484,25 @@ After booking they get a mail with a calendar file and a page of their own.
 
 - If no mail arrives, look into the spam folder.
 
+<a id="prepare"></a>
+
+### Preparing and closing an appointment
+
+From the first click to what was agreed, everything goes through the appointment page.
+
+**How to**
+
+1. Under **More settings** you add up to five questions and allow files.
+2. Before the talk, **Topics** proposes the points of the meeting from the answers.
+3. With **I’m late** either side says so; if it hits your next appointment, that person decides about the later start.
+4. **Answer by video** sends up to 90 seconds; if it helps, they cancel with one tap.
+5. After the meeting you send what was decided under **Agreement**; they confirm it and can save it as PDF.
+
+**Good to know**
+
+- Who wishes hears about earlier times that become free and has 30 minutes to take one.
+- The page can be shown inside your own websites and translated into more languages.
+
 ## For administrators
 
 <a id="connections"></a>

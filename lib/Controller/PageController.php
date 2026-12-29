@@ -170,7 +170,18 @@ class PageController extends Controller {
 	#[PublicPage]
 	#[NoCSRFRequired]
 	public function book(string $slug): Response {
-		return $this->guestPage(['book' => $slug]);
+		$embed = $this->request->getParam('embed') !== null;
+		$r = $this->guestPage(['book' => $slug, 'embed' => $embed]);
+		$sites = $embed ? (string)(\OCP\Server::get(\OCA\RoundTable\Service\Db::class)->one('rtv_pages', ['slug' => $slug, 'state' => 'on'])['embed'] ?? '') : '';
+		if ($sites !== '') {
+			// Only these sites may show the page inside their own.
+			$csp = $r->getContentSecurityPolicy();
+			foreach (explode(' ', $sites) as $site) {
+				$csp->addAllowedFrameAncestorDomain($site);
+			}
+			$r->setContentSecurityPolicy($csp);
+		}
+		return $r;
 	}
 
 	/** The secret stands behind the #. Which appointment it is, the page asks for itself. */

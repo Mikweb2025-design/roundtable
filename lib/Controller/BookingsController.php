@@ -30,6 +30,7 @@ class BookingsController extends Base {
 		private SlotService $slots,
 		private CalendarService $calendar,
 		private BookMail $mail,
+		private \OCA\RoundTable\Service\BookExtraService $extra,
 	) {
 		parent::__construct(Application::APP_ID, $request);
 	}
@@ -41,7 +42,7 @@ class BookingsController extends Base {
 	/** Only what a page is made of is taken from the request. */
 	private function input(): array {
 		return array_intersect_key($this->request->getParams(), array_flip(['title', 'about', 'place', 'placeText', 'mins', 'step', 'padBefore', 'padAfter',
-			'notice', 'horizon', 'dayMax', 'zone', 'hours', 'closed', 'cals', 'accent', 'approve', 'checkMail', 'brand', 'on', 'keepDays']));
+			'notice', 'horizon', 'dayMax', 'zone', 'hours', 'closed', 'cals', 'accent', 'approve', 'checkMail', 'brand', 'on', 'keepDays', 'asks', 'uploads', 'embed', 'waits', 'words']));
 	}
 
 	#[NoAdminRequired]
@@ -79,10 +80,20 @@ class BookingsController extends Base {
 
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 60, period: 60)]
-	public function act(int $id, string $what, int $start = 0, string $reason = ''): JSONResponse {
-		return $this->answer(function () use ($id, $what, $start, $reason): array {
+	public function act(int $id, string $what, int $start = 0, string $reason = '', int $minutes = 0, array $items = []): JSONResponse {
+		return $this->answer(function () use ($id, $what, $start, $reason, $minutes, $items): array {
 			[$page, $b] = $this->bookings->own($this->uid(), $id);
+			// Proposals for the host only: nothing changes by asking.
+			if ($what === 'propose') {
+				return ['topics' => $this->extra->topics($page, $b), 'deal' => $this->extra->draft($b)];
+			}
+			if ($what === 'topics') {
+				return ['set' => $this->extra->setTopics($b, $items)];
+			}
+			$asked = 0;
 			$b = match ($what) {
+				'late' => [$asked = $this->extra->lateHost($page, $b, $minutes), $b][1],
+				'deal' => $this->extra->share($page, $b, $items),
 				'accept' => $this->bookings->accept($page, $b),
 				'deny' => $this->bookings->deny($page, $b),
 				'off' => $this->bookings->off($page, $b, 'host', $reason),
@@ -90,7 +101,7 @@ class BookingsController extends Base {
 				'resend' => $this->resend($page, $b),
 				default => throw new Refused('not_found', 404),
 			};
-			return ['booking' => $this->bookings->row($page, $this->bookings->own($this->uid(), $id)[1])];
+			return ['booking' => $this->bookings->row($page, $this->bookings->own($this->uid(), $id)[1]), 'asked' => $asked];
 		});
 	}
 
@@ -99,6 +110,25 @@ class BookingsController extends Base {
 			throw new Refused($b['state'] !== 'booked' ? 'not_now' : 'mail_bad', 409);
 		}
 		return $b;
+	}
+
+	#[NoAdminRequired]
+	#[UserRateLimit(limit: 10, period: 600)]
+	public function record(int $id): JSONResponse {
+		return $this->answer(function () use ($id): void {
+			[$page, $b] = $this->bookings->own($this->uid(), $id);
+			$f = $this->request->getUploadedFile('file');
+			if (!is_array($f) || ($f['error'] ?? 1) !== 0 || !is_uploaded_file($f['tmp_name'])) {
+				throw new Refused('bad_file', 400);
+			}
+			$this->extra->record($page, $b, $f['tmp_name'], (int)$f['size']);
+		});
+	}
+
+	#[NoAdminRequired]
+	#[UserRateLimit(limit: 10, period: 600)]
+	public function words(int $id, array $langs = []): JSONResponse {
+		return $this->answer(fn () => ['words' => (object)$this->extra->words($this->pages->mine($this->uid(), $id), $langs)]);
 	}
 
 	#[NoAdminRequired]

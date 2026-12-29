@@ -41,6 +41,11 @@ class RoomService {
 	) {
 	}
 
+	/** The page of a file in Nextcloud. */
+	public function fileLink(int $id): string {
+		return \OCP\Server::get(\OCP\IURLGenerator::class)->linkToRouteAbsolute('files.viewcontroller.showFile', ['fileid' => $id]);
+	}
+
 	public function link(array $room): string {
 		return $this->urls->linkToRouteAbsolute('roundtable.page.room', ['token' => $room['token']]);
 	}
