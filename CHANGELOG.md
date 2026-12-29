@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.34.4
+- Phone: the buttons of the start page no longer run into each other.
+- Phone: the booking page shows all times without a box to scroll inside, leaves out weeks that are over, moves to the form once a time is chosen, and keeps its footer on the screen.
+
 ## 0.34.3
 - The picture of the app in the store lists now shows how it compares.
 

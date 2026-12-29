@@ -117,7 +117,7 @@ dialog.rtv-modal { border: 0; padding: 0; border-radius: 22px; background: var(-
 @media (max-width: 1000px) { .rtv-stage > header .ti small { display: none; }  }
 @media (max-width: 760px) {
  .rtv-home { order: 1; padding: 20px 16px; }
-	.rtv-hero { grid-template-columns: 1fr; } .rtv-hero .txt { padding: 26px 22px 0; } .rtv-home .cols { grid-template-columns: 1fr; gap: 28px; } .rtv-home > header .acts { width: 100%; } .rtv-home > header .rtv-btn { flex: 1; padding: 0 10px !important; }
+	.rtv-hero { grid-template-columns: 1fr; } .rtv-hero .txt { padding: 26px 22px 0; } .rtv-home .cols { grid-template-columns: 1fr; gap: 28px; } .rtv-home > header .acts { width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .rtv-home > header .rtv-btn { justify-content: center; min-width: 0; min-height: 48px; padding: 6px 10px !important; white-space: normal; line-height: 1.2; text-align: center; } .rtv-home > header .rtv-ib { position: absolute; top: 0; right: 0; } .rtv-home > header { position: relative; }
  .rtv-room > header { padding: 8px; gap: 2px; } .rtv-room > header h1 { font-size: 18px; } .rtv-room > header p { font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .rtv-room .gain { display: none; } .rtv-room .acts { gap: 0; } .rtv-room .acts .rtv-ib { width: 34px !important; } .rtv-room .acts .rtv-btn { padding: 0 12px !important; } .rtv-room .acts .rtv-btn small { display: none; }
  .rtv-compose { display: grid; grid-template-columns: minmax(0, 1fr); } .rtv-compose aside { min-height: 0; } .rtv .sub { padding-inline-start: 0; } .rtv-modal .in { padding: 16px; }
 	.rtv .big-only { display: none !important; } .rtv .small-only { display: flex !important; }

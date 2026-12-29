@@ -261,6 +261,9 @@ function Picker({ slug, mins, from, to, zone, hostZone, value, onPick, stamp, ti
 
 	const start = weekStart(), lead = (new Date(Date.UTC(month.y, month.m, 1)).getUTCDay() - start + 7) % 7, days = new Date(Date.UTC(month.y, month.m + 1, 0)).getUTCDate()
 	const noon = (y: number, m: number, d: number) => Date.UTC(y, m, d, 12) / 1000
+	// the weeks that are over say nothing: leave them out
+	const [, , now] = dayKey(Math.max(from, Date.now() / 1000), zone).split('-').map(Number)
+	const skip = order(month, monthOf(Math.max(from, Date.now() / 1000), zone)) === 0 ? Math.max(0, Math.floor((lead + now - 1) / 7) * 7 - lead) : 0
 	const arrows = (e: KeyboardEvent) => {
 		const by = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowDown' ? 7 : e.key === 'ArrowUp' ? -7 : 0
 		const d = Number((e.target as HTMLElement).dataset.d)
@@ -278,9 +281,9 @@ function Picker({ slug, mins, from, to, zone, hostZone, value, onPick, stamp, ti
 			</div>
 			<div class="bk-grid" onKeyDown={arrows}>
 				{[0, 1, 2, 3, 4, 5, 6].map((i) => <span key={'w' + i} class="wd" aria-hidden="true">{format('UTC', { weekday: 'short' }, noon(2023, 0, 1 + ((start + i) % 7)))}</span>)}
-				{Array.from({ length: lead }, (_, i) => <span key={'l' + i} />)}
-				{Array.from({ length: days }, (_, i) => {
-					const d = i + 1, k = iso(month.y, month.m, d), open = free.has(k)
+				{Array.from({ length: skip ? 0 : lead }, (_, i) => <span key={'l' + i} />)}
+				{Array.from({ length: days - skip }, (_, i) => {
+					const d = skip + i + 1, k = iso(month.y, month.m, d), open = free.has(k)
 					return <button type="button" key={k} data-d={d} disabled={!open} aria-pressed={open && day === k} aria-label={longDay(noon(month.y, month.m, d), 'UTC') + (open ? ', ' + t('free times') : '')} onClick={() => setDay(k)}>{d}</button>
 				})}
 			</div>
@@ -326,6 +329,8 @@ function Booking({ slug, onDone }: { slug: string, onDone: (k: Key) => void }) {
 	const [error, setError] = useState('')
 	const [stamp, setStamp] = useState(0)
 	const [sent, setSent] = useState(false)
+	// on a phone the form is below the times: bring it into view once a time is chosen
+	useEffect(() => { if (start !== null && matchMedia('(max-width: 479px)').matches) document.querySelector('.bk-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }, [start])
 
 	useEffect(() => {
 		setDead('')

@@ -20,7 +20,7 @@
 #roundtable .bk h1 { font-size: clamp(24px, 5vw, 32px); }
 #roundtable .bk h2 { font-size: 18px; }
 #roundtable .bk main { flex: none; width: 100%; max-width: 860px; margin: auto; padding: clamp(10px, 4vw, 40px); min-width: 0; }
-#roundtable .bk footer { position: static; flex: none; width: auto; height: auto; min-height: 0; text-align: center; font-size: 12.5px; color: var(--soft); padding: 0 16px 16px; }
+#roundtable .bk footer { position: static; inset: auto; transform: none; margin: 0; flex: none; width: auto; height: auto; min-height: 0; text-align: center; font-size: 12.5px; color: var(--soft); padding: 0 16px 16px; }
 #roundtable .bk .bk-card { display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: clamp(16px, 4vw, 36px); box-shadow: 0 24px 60px -40px rgba(0, 0, 0, .35); }
 #roundtable .bk .bk-card:is(.ticket, .bk-note) { width: 100%; max-width: 620px; margin-inline: auto; }
 .bk .bk-card.fresh { animation: bk-in .5s cubic-bezier(.2, .8, .2, 1); }
@@ -135,7 +135,13 @@
 @media (max-width: 479px) {
 	#roundtable .bk main { padding: 8px; }
 	#roundtable .bk .bk-card { border-radius: 16px; padding: 14px; }
-	.bk .bk-arc { max-width: 250px; }
+	.bk .bk-arc { max-width: 210px; }
+	#roundtable .bk .bk-card { gap: 14px; }
+	#roundtable .bk .bk-pick { gap: 16px; }
+	#roundtable .bk .bk-zone { max-width: none; font-size: 13px; }
+	#roundtable .bk .bk-grid button { max-height: 40px; max-width: 40px; }
+	/* one page to scroll, not a box inside it */
+	#roundtable .bk .bk-list { grid-template-columns: repeat(3, minmax(0, 1fr)); max-height: none; overflow: visible; padding: 0; }
 	.bk .bk-acts .bk-btn { flex: 1 1 100%; }
 	.bk .bk-door .inside { padding-inline: 16%; }
 }
