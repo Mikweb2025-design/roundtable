@@ -2610,6 +2610,38 @@
 							"The page can be shown inside your own websites and translated into more languages."
 						]
 					}
+				},
+				{
+					"id": "team",
+					"pics": [],
+					"de": {
+						"title": "Gemeinsam Termine übernehmen",
+						"what": "Eine Terminart kann mehreren gehören: abwechselnd oder alle zusammen. Die Tafel dieser Woche zeigt, wer wann da ist, was gebucht ist und wo Lücken bleiben.",
+						"how": [
+							"Wähle unter **Termine** bei der Terminart **Team**, dann **Abwechselnd** oder **Alle zusammen**, und frag Kolleginnen und Kollegen.",
+							"Wer gefragt wird, sagt unter **Termine** zu oder ab. Erst danach werden ihm Termine zugeteilt.",
+							"Mit **Meine Schicht** legt jede Person fest, zu welchen offenen Zeiten sie übernimmt.",
+							"Unter **Statistik** siehst du gebuchte, abgesagte und verschobene Termine, gefragte Tage und wer sie übernommen hat."
+						],
+						"good": [
+							"Von Kalendern wird nur gefragt, ob jemand frei ist, nie, was darin steht.",
+							"Abwechselnd heißt: wer in den nächsten 30 Tagen die wenigsten Termine hat, bei Gleichstand wer am längsten keinen bekam."
+						]
+					},
+					"en": {
+						"title": "Taking appointments as a team",
+						"what": "An appointment type can belong to several people: taking turns or all together. The table of this week shows who is on when, what is booked and where gaps remain.",
+						"how": [
+							"Under **Bookings** choose **Team** on the appointment type, then **Taking turns** or **All together**, and ask colleagues.",
+							"Whoever is asked accepts or declines under **Bookings**. Only then are appointments given to them.",
+							"With **My shift** everybody sets during which open hours they take appointments.",
+							"Under **Statistics** you see booked, called off and moved appointments, the days asked for and who took them."
+						],
+						"good": [
+							"Calendars are only asked whether somebody is free, never what is in them.",
+							"Taking turns means: whoever has the fewest appointments in the next 30 days, and on a tie whoever waited longest."
+						]
+					}
 				}
 			]
 		},

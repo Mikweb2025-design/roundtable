@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.37.0
+2026-12-30. Team, shifts, statistics: the table of this week.
+
+- An appointment type can be taken by a team of up to eight: in turns (fewest appointments first, with optional double or triple share) or all together.
+- Colleagues are asked and have to accept. Everybody can set a shift of their own inside the open hours.
+- The table of this week: one ring per person for the next seven days, with shifts, booked appointments, who is next in line and open hours nobody covers.
+- Statistics for the host: booked, called off, moved, never confirmed, weekdays, starting hours and who took them. Counted from the appointments only, visitors are not tracked.
+- Database: new table for the members of a team, and one new column each for appointment types and appointments.
+
 ## 0.36.0
 Appointments are prepared, held and closed in one place.
 

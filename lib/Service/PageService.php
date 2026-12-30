@@ -22,6 +22,7 @@ class PageService {
 		private Db $db,
 		private BookingService $bookings,
 		private CalendarService $calendar,
+		private TeamService $team,
 		private IUserManager $users,
 		private IConfig $config,
 		private IURLGenerator $urls,
@@ -31,7 +32,7 @@ class PageService {
 
 	public function overview(string $uid): array {
 		return ['pages' => array_map(fn ($p) => $this->view($p), $this->db->all('rtv_pages', ['uid' => $uid])), 'allowed' => $this->bookings->allowed($uid),
-			'warn' => ['mail' => !$this->users->get($uid)?->getEMailAddress(), 'calendar' => !$this->calendar->writable($uid)]];
+			'warn' => ['mail' => !$this->users->get($uid)?->getEMailAddress(), 'calendar' => !$this->calendar->writable($uid)]] + $this->team->mine($uid);
 	}
 
 	public function view(array $p): array {
@@ -42,7 +43,7 @@ class PageService {
 			'cals' => json_decode($p['cals'] ?: 'null', true), 'accent' => $p['accent'], 'approve' => $p['approve'] === 1, 'checkMail' => $p['check_mail'] === 1,
 			'brand' => $p['brand'] === 1, 'on' => $p['state'] === 'on', 'keepDays' => $p['keep_days'],
 			'asks' => json_decode($p['asks'] ?: '[]', true) ?: [], 'uploads' => $p['uploads'] === 1, 'embed' => $p['embed'] ?? '', 'waits' => $p['waits'] === 1,
-			'words' => (object)(json_decode($p['words'] ?: '{}', true) ?: [])];
+			'words' => (object)(json_decode($p['words'] ?: '{}', true) ?: []), 'team' => $p['team'], 'members' => $this->team->members($p), 'shift' => $this->team->ownShift($p)];
 	}
 
 	public function mine(string $uid, int $id): array {
@@ -60,7 +61,7 @@ class PageService {
 		$row = ['uid' => $uid, 'slug' => $this->random->generate(12, RoomService::ALPHABET), 'title' => '', 'about' => '', 'place' => 'video', 'place_text' => '',
 			'mins' => 30, 'step' => 30, 'pad_before' => 0, 'pad_after' => 0, 'notice' => 240, 'horizon' => 60, 'day_max' => 0, 'zone' => $zone,
 			'hours' => json_encode(self::WORKDAYS), 'closed' => '[]', 'cals' => '', 'accent' => '#2f5bd7', 'approve' => 0, 'check_mail' => 0, 'brand' => 1,
-			'state' => 'off', 'keep_days' => 90, 'created_at' => time(), 'asks' => '[]', 'uploads' => 0, 'embed' => '', 'waits' => 1, 'words' => '{}'];
+			'state' => 'off', 'keep_days' => 90, 'created_at' => time(), 'team' => '', 'asks' => '[]', 'uploads' => 0, 'embed' => '', 'waits' => 1, 'words' => '{}'];
 		$row = $this->filled($row, $in + ['on' => true]);
 		if ($row['title'] === '') {
 			throw new Refused('name_missing', 400);

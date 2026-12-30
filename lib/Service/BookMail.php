@@ -50,7 +50,8 @@ class BookMail {
 	public function client(#[\SensitiveParameter] array $b, array $page, string $what): bool {
 		$l = $this->l10n->get('roundtable', $b['lang']);
 		$host = $this->users->get($b['uid']);
-		$name = $host?->getDisplayName() ?? $b['uid'];
+		// All together: the mail names everybody the client is going to meet.
+		$name = implode(', ', array_map(fn ($u) => $this->users->get($u)?->getDisplayName() ?? $u, TeamService::who($b + ['team' => ''])));
 		$tz = $this->zone($b['client_zone'] ?: $page['zone']);
 		$day = $this->dates->formatDateTime($b['starts_at'], 'long', 'short', $tz, $l);
 		[$subject, $line] = match ($what) {

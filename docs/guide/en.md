@@ -1503,6 +1503,18 @@ From the first click to what was agreed, everything goes through the appointment
 - Who wishes hears about earlier times that become free and has 30 minutes to take one.
 - The page can be shown inside your own websites and translated into more languages.
 
+### Taking appointments as a team
+
+An appointment type can belong to several people: taking turns or all together. The table of this week shows who is on when, what is booked and where gaps remain.
+
+1. Under **Bookings** choose **Team** on the appointment type, then **Taking turns** or **All together**, and ask colleagues.
+2. Whoever is asked accepts or declines under **Bookings**. Only then are appointments given to them.
+3. With **My shift** everybody sets during which open hours they take appointments.
+4. Under **Statistics** you see booked, called off and moved appointments, the days asked for and who took them.
+
+- Calendars are only asked whether somebody is free, never what is in them.
+- Taking turns means: whoever has the fewest appointments in the next 30 days, and on a tie whoever waited longest.
+
 ## For administrators
 
 <a id="connections"></a>

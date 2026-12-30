@@ -9,6 +9,7 @@ namespace OCA\RoundTable\Service;
 
 use DateTimeImmutable;
 use DateTimeZone;
+use OCA\RoundTable\Exception\Refused;
 
 /**
  * Which times can be booked: what the rules of a kind of appointment give, less what is taken already
@@ -20,6 +21,7 @@ class SlotService {
 	public function __construct(
 		private Db $db,
 		private CalendarService $calendar,
+		private TeamService $team,
 	) {
 	}
 
@@ -85,46 +87,100 @@ class SlotService {
 		return true;
 	}
 
-	/** @return list<array{0:int,1:int}> what stands in the chosen calendars, never more than start and end */
-	public function busy(array $page, int $from, int $to, string $except = ''): array {
-		$cals = json_decode($page['cals'] ?: 'null', true);
-		return $this->calendar->busy($page['uid'], $from - $page['pad_before'] * 60, $to + ($page['mins'] + $page['pad_after']) * 60,
+	/**
+	 * What stands in the calendar of one who takes it, never more than start and end. The chosen calendars are the owner's choice;
+	 * of colleagues all their own count.
+	 * @return list<array{0:int,1:int}>
+	 */
+	public function busy(array $page, int $from, int $to, string $except = '', ?string $uid = null): array {
+		$uid ??= $page['uid'];
+		$cals = $uid === $page['uid'] ? json_decode($page['cals'] ?: 'null', true) : null;
+		return $this->calendar->busy($uid, $from - $page['pad_before'] * 60, $to + ($page['mins'] + $page['pad_after']) * 60,
 			is_array($cals) ? $cals : null, $except);
 	}
 
+	/** Whether nothing stands in the calendars of all these people at that start. @param list<string> $uids */
+	public function clearFor(array $page, array $uids, int $start, string $except = ''): bool {
+		foreach ($uids as $uid) {
+			if (!self::clear($page, $start, $this->busy($page, $start, $start + 1, $except, $uid))) {
+				return false;
+			}
+		}
+		return true;
+	}
+
 	/**
-	 * The times that can be booked now.
-	 * @param ?array $moving the booking that wants another time: its own cells and event do not stand in its way
-	 * @return list<int>
+	 * The starts that can be booked now, each with those who could take it.
+	 * With turns one free person is enough; all together means every one of them.
+	 * @param ?array $moving the booking that wants another time: it stays with its people, and its own cells and event do not stand in its way
+	 * @return array<int,list<string>>
 	 */
-	public function free(array $page, int $now, int $from, int $to, ?array $moving = null, bool $rules = true): array {
+	public function options(array $page, int $now, int $from, int $to, ?array $moving = null, bool $rules = true): array {
 		$starts = self::starts($page, $now, $from, $to, $rules);
 		if (!$starts) {
 			return [];
 		}
-		$taken = [];
-		$lo = intdiv($starts[0] - $page['pad_before'] * 60, self::CELL);
-		foreach ($this->db->all('rtv_cells', ['uid' => $page['uid'], 'cell' => ['>', $lo - 1]]) as $c) {
-			if ($moving === null || $c['booking_id'] !== $moving['id']) {
-				$taken[$c['cell']] = true;
-			}
+		$seats = $this->team->seats($page);
+		$every = $moving !== null || $page['team'] !== 'turn';
+		if ($moving !== null) {
+			$seats = array_combine($with = TeamService::who($moving), array_map(fn ($u) => $seats[$u] ?? ['hours' => null], $with));
 		}
-		$busy = $this->busy($page, $starts[0], end($starts) + 1, $moving === null ? '' : $this->eventUid($moving));
 		$full = $this->fullDays($page, $moving);
 		$zone = new DateTimeZone($page['zone']);
+		$starts = array_values(array_filter($starts, fn ($s) => !isset($full[(new DateTimeImmutable('@' . $s))->setTimezone($zone)->format('Y-m-d')])));
+		if (!$starts) {
+			return [];
+		}
+		$except = $moving === null ? '' : $this->eventUid($moving);
+		$lo = intdiv($starts[0] - $page['pad_before'] * 60, self::CELL);
 		$out = [];
-		foreach ($starts as $s) {
-			if (isset($full[(new DateTimeImmutable('@' . $s))->setTimezone($zone)->format('Y-m-d')]) || !self::clear($page, $s, $busy)) {
+		$broken = null;
+		foreach ($seats as $uid => $seat) {
+			$uid = (string)$uid;
+			$mine = array_values(array_filter($starts, fn ($s) => Shifts::covers($seat['hours'], $page['zone'], $s, $page['mins'])));
+			if (!$mine) {
 				continue;
 			}
-			foreach (self::cells($page, $s) as $c) {
-				if (isset($taken[$c])) {
-					continue 2;
+			try {
+				$busy = $this->busy($page, $mine[0], end($mine) + 1, $except, $uid);
+			} catch (Refused $e) {
+				if ($every) {
+					throw $e;
+				}
+				$broken = $e; // their times are not offered; the others can still be asked
+				continue;
+			}
+			$taken = [];
+			foreach ($this->db->all('rtv_cells', ['uid' => $uid, 'cell' => ['>', $lo - 1]]) as $c) {
+				if ($moving === null || $c['booking_id'] !== $moving['id']) {
+					$taken[$c['cell']] = true;
 				}
 			}
-			$out[] = $s;
+			foreach ($mine as $s) {
+				if (!self::clear($page, $s, $busy)) {
+					continue;
+				}
+				foreach (self::cells($page, $s) as $c) {
+					if (isset($taken[$c])) {
+						continue 2;
+					}
+				}
+				$out[$s][] = $uid;
+			}
 		}
+		if (!$out && $broken !== null) {
+			throw $broken;
+		}
+		if ($every) {
+			$out = array_filter($out, fn ($who) => count($who) === count($seats));
+		}
+		ksort($out);
 		return $out;
+	}
+
+	/** @return list<int> the times that can be booked now */
+	public function free(array $page, int $now, int $from, int $to, ?array $moving = null, bool $rules = true): array {
+		return array_keys($this->options($page, $now, $from, $to, $moving, $rules));
 	}
 
 	public function eventUid(array $booking): string {

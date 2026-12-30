@@ -2,19 +2,18 @@
 // The host side of the appointments: what is coming, and the kinds of appointment others can book.
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { Brought, KindMore, MoreActs, freshExtra, type Extra, type PageExtra } from './bookings-more'
-import { day, locale, t, time, when } from './nc'
+import { DAYS, HoursField, shared, type Hours } from './bookings-hours'
+import { Invites, Numbers, Shared, ShiftModal, TeamModal, WeekTable, modeName, type Invite, type Member, type Mode, type Shift } from './bookings-team'
+import { day, t, time, when } from './nc'
 import { call } from './room'
 import { Icon, Modal, Switch, explain, focus, toast } from './ui'
 
 type State = 'hold' | 'asked' | 'booked' | 'done' | 'off' | 'denied' | 'lapsed'
-type Booking = { id: number, pageId: number, title: string, state: State, start: number, end: number, clientName: string, clientMail: string, note: string, place: string, join: string | null, post: 'wait' | 'sent' | 'failed' } & Extra
-type Range = [string, string]
-type Hours = Record<string, Range[]>
-type Page = { id: number, slug: string, link: string, title: string, about: string, place: 'video' | 'phone' | 'onsite', placeText: string, mins: number, step: number, padBefore: number, padAfter: number, notice: number, horizon: number, dayMax: number, zone: string, hours: Hours, closed: [string, string][], cals: string[] | null, accent: string, approve: boolean, checkMail: boolean, brand: boolean, on: boolean, keepDays: number } & PageExtra
-type Pages = { pages: Page[], allowed: boolean, warn: { mail: boolean, calendar: boolean } }
-type Draft = Omit<Page, 'id' | 'slug' | 'link'>
+type Booking = { id: number, pageId: number, title: string, state: State, start: number, end: number, clientName: string, clientMail: string, note: string, place: string, join: string | null, post: 'wait' | 'sent' | 'failed', mine: boolean, with: string[] } & Extra
+type Page = { id: number, slug: string, link: string, title: string, about: string, place: 'video' | 'phone' | 'onsite', placeText: string, mins: number, step: number, padBefore: number, padAfter: number, notice: number, horizon: number, dayMax: number, zone: string, hours: Hours, closed: [string, string][], cals: string[] | null, accent: string, approve: boolean, checkMail: boolean, brand: boolean, on: boolean, keepDays: number, team: Mode, members: Member[], shift: Hours | null } & PageExtra
+type Pages = { pages: Page[], allowed: boolean, warn: { mail: boolean, calendar: boolean }, invites: Invite[], shared: Invite[] }
+type Draft = Omit<Page, 'id' | 'slug' | 'link' | 'team' | 'members' | 'shift'>
 
-const DAYS = ['1', '2', '3', '4', '5', '6', '7']
 const fresh = (): Draft => ({
 	title: '', about: '', place: 'video', placeText: '', mins: 30, step: 30, padBefore: 0, padAfter: 0, notice: 240, horizon: 60, dayMax: 0, zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
 	hours: Object.fromEntries(DAYS.map((d) => [d, +d < 6 ? [['09:00', '17:00']] : []])), closed: [], cals: null, accent: '#3f6fd8', approve: false, checkMail: false, brand: false, on: true, keepDays: 90, ...freshExtra(),
@@ -23,8 +22,6 @@ const fresh = (): Draft => ({
 /** A missing appointment must not be explained as a missing room. */
 const why = (e: unknown) => ((e as { key?: string })?.key === 'not_found' ? t('This appointment does not exist any more.') : explain(e))
 const tried = async (f: () => Promise<unknown>) => { try { await f(); return true } catch (e) { toast(why(e)); return false } }
-// 1 January 2024 was a Monday.
-const weekday = (d: string, long = false) => new Intl.DateTimeFormat(locale(), { weekday: long ? 'long' : 'short', timeZone: 'UTC' }).format(Date.UTC(2024, 0, +d))
 const length = (min: number) => t('{n} min', { n: min })
 const placeName = (p: Page['place']) => (p === 'video' ? t('Video call') : p === 'phone' ? t('Phone') : t('On site'))
 const copy = (link: string) => { void (navigator.clipboard?.writeText(link) ?? Promise.reject()).then(() => toast(t('Link copied')), () => window.prompt(t('Copy link'), link)) }
@@ -42,14 +39,16 @@ function Row({ b, past, enter, act, move, stop, reload }: { reload: () => void, 
 			<div>
 				<b>{b.clientName || t('Name removed')}</b>
 				<small>{b.title}{b.place ? ` · ${placeName(b.place as Page['place'])}` : ''}</small>
+				{b.with.length > 0 && <small class="with"><Icon name="people" />{b.with.join(', ')}</small>}
 				{b.clientMail && <small><a href={'mailto:' + b.clientMail}>{b.clientMail}</a></small>}
 				{b.note && <p class="note">{b.note}</p>}
 				<Brought b={b} />
 				{label && <em class="tag">{label}</em>}
 			</div>
 		</div>
-		{(past && b.room) && <div class="acts"><MoreActs b={b} past done={reload} /></div>}
-		{!past && <div class="acts">
+		{(past && b.mine && b.room) && <div class="acts"><MoreActs b={b} past done={reload} /></div>}
+		{!past && !b.mine && b.join && <div class="acts"><button class="rtv-btn s go" onClick={() => enter(b.join!)}>{t('Join')}</button></div>}
+		{!past && b.mine && <div class="acts">
 			<MoreActs b={b} done={reload} />
 			{b.state === 'asked' && <><button class="rtv-btn s go" disabled={busy} onClick={() => go('accept')}>{t('Accept')}</button><button class="rtv-btn s" onClick={() => stop(b, 'deny')}>{t('Decline')}</button></>}
 			{b.state === 'booked' && b.join && <button class="rtv-btn s go" onClick={() => enter(b.join!)}>{t('Join')}</button>}
@@ -104,38 +103,6 @@ function Move({ b, horizon, close, done }: { b: Booking, horizon: number, close:
 }
 
 /* ---------- a kind of appointment ---------- */
-
-/** The days and the one time range they share; null as soon as they differ. */
-const shared = (h: Hours) => {
-	const used = DAYS.filter((d) => h[d]?.length), one = JSON.stringify(h[used[0]] ?? [])
-	return used.every((d) => h[d].length === 1 && JSON.stringify(h[d]) === one) ? { days: used, range: (h[used[0]]?.[0] ?? ['09:00', '17:00']) as Range } : null
-}
-
-function HoursField({ hours, set, each, setEach }: { hours: Hours, set: (h: Hours) => void, each: boolean, setEach: (v: boolean) => void }) {
-	const [kept, setKept] = useState<Range>(() => shared(hours)?.range ?? ['09:00', '17:00'])
-	const used = DAYS.filter((d) => hours[d]?.length)
-	const all = (days: string[], r: Range) => set(Object.fromEntries(DAYS.map((d) => [d, days.includes(d) ? [r] : []])))
-	const range = used.length ? hours[used[0]][0] : kept
-	const at = (d: string, list: Range[]) => set({ ...hours, [d]: list })
-	const times = (r: Range, change: (r: Range) => void, name: string) => <span class="range">
-		<input type="time" required step={300} value={r[0]} aria-label={t('{day} from', { day: name })} onInput={(e) => change([e.currentTarget.value, r[1]])} />
-		<span aria-hidden="true">–</span>
-		<input type="time" required step={300} value={r[1]} aria-label={t('{day} until', { day: name })} onInput={(e) => change([r[0], e.currentTarget.value])} />
-	</span>
-	return <fieldset class="rtv-bk-hours"><legend>{t('Days and hours')}</legend>
-		{!each ? <>
-			<div class="days">{DAYS.map((d) => <button type="button" key={d} aria-pressed={used.includes(d)} aria-label={weekday(d, true)} onClick={() => { setKept(range); all(used.includes(d) ? used.filter((x) => x !== d) : [...used, d], range) }}>{weekday(d)}</button>)}</div>
-			{times(range, (r) => { setKept(r); all(used, r) }, t('Every chosen day'))}
-		</> : <ul>{DAYS.map((d) => <li key={d}>
-			<button type="button" class="day" aria-pressed={!!hours[d]?.length} aria-label={weekday(d, true)} onClick={() => at(d, hours[d]?.length ? [] : [[...kept]])}>{weekday(d)}</button>
-			<div>{(hours[d] ?? []).map((r, i) => <span class="line" key={i}>{times(r, (x) => at(d, hours[d].map((o, j) => (j === i ? x : o))), weekday(d, true))}
-				{hours[d].length > 1 && <button type="button" class="rtv-ib" aria-label={t('Remove')} onClick={() => at(d, hours[d].filter((_, j) => j !== i))}><Icon name="x" /></button>}</span>)}
-				{!hours[d]?.length && <small>{t('Not free')}</small>}</div>
-			{!!hours[d]?.length && hours[d].length < 4 && <button type="button" class="rtv-ib" aria-label={t('Add more hours on {day}', { day: weekday(d, true) })} title={t('A break in between')} onClick={() => at(d, [...hours[d], [hours[d][hours[d].length - 1][1], '18:00']])}><Icon name="plus" /></button>}
-		</li>)}</ul>}
-		<Switch on={each} label={t('Different hours for each day')} set={(v) => { if (!v) all(used, range); setEach(v) }} />
-	</fieldset>
-}
 
 function Num({ label, value, set, min, max, step = 1 }: { label: string, value: number, set: (v: number) => void, min: number, max: number, step?: number }) {
 	return <label class="f"><span>{label}</span><input type="number" inputMode="decimal" min={min} max={max} step={step} value={value} onInput={(e) => set(Number(e.currentTarget.value) || 0)} /></label>
@@ -215,8 +182,9 @@ export function BookingsView({ open, back }: { open: (token: string, join?: bool
 	const [list, setList] = useState<Booking[] | null>(null), [types, setTypes] = useState<Pages | null>(null), [old, setOld] = useState<Booking[] | null>(null)
 	const [kind, setKind] = useState<{ page: Page | null } | null>(null), [move, setMove] = useState<Booking | null>(null), [stop, setStop] = useState<{ b: Booking, what: 'deny' | 'off' } | null>(null)
 	const [failed, setFailed] = useState(''), showOld = useRef(false)
+	const [team, setTeam] = useState<Page | null>(null), [shift, setShift] = useState<Shift | null>(null), [stamp, setStamp] = useState(0)
 	const load = () => {
-		void Promise.all([call<{ bookings: Booking[] }>('GET', '/bookings?past=0'), call<Pages>('GET', '/pages')]).then(([b, p]) => { setList(b.bookings); setTypes(p); setFailed('') }).catch((e) => setFailed(why(e)))
+		void Promise.all([call<{ bookings: Booking[] }>('GET', '/bookings?past=0'), call<Pages>('GET', '/pages')]).then(([b, p]) => { setList(b.bookings); setTypes(p); setFailed(''); setStamp((x) => x + 1) }).catch((e) => setFailed(why(e)))
 		if (showOld.current) void tried(async () => setOld((await call('GET', '/bookings?past=1')).bookings))
 	}
 	useEffect(() => {
@@ -247,6 +215,8 @@ export function BookingsView({ open, back }: { open: (token: string, join?: bool
 			{types.warn.mail && <p class="rtv-bk-warn" role="alert"><Icon name="mail" /><span>{t('Your account has no mail address. Add one in your personal settings, otherwise you hear nothing of new appointments.')}</span></p>}
 			{types.warn.calendar && <p class="rtv-bk-warn" role="alert"><Icon name="cal" /><span>{t('You have no calendar of your own. Open the Calendar app once, otherwise nothing can be entered or checked.')}</span></p>}
 			{!types.allowed && <p class="rtv-bk-warn" role="status"><Icon name="lock" /><span>{t('Appointment booking is not switched on for your account. Your administrator decides this.')}</span></p>}
+			<Invites list={types.invites} done={load} />
+			{(types.pages.length > 0 || types.shared.length > 0) && <WeekTable stamp={stamp} types={[...types.pages.filter((p) => p.team !== ''), ...types.shared, ...types.pages.filter((p) => p.team === '')]} />}
 			{(coming.length > 0 || types.pages.length > 0) && <section>
 				<h3>{t('Coming up')}</h3>
 				{coming.length ? <ul class="rtv-bk-list">{coming.map((b) => <Row key={b.id} b={b} {...rows} />)}</ul> : <p class="none">{t('Nothing booked yet. Send your link to somebody.')}</p>}
@@ -254,16 +224,20 @@ export function BookingsView({ open, back }: { open: (token: string, join?: bool
 			<section>
 				{types.pages.length > 0 && <h3>{t('Your appointment types')}</h3>}
 				{types.pages.length ? <ul class="rtv-bk-types">{types.pages.map((p) => <li key={p.id} class={p.on ? '' : 'off'} style={{ '--k': p.accent }}>
-					<div class="top"><div><b>{p.title}</b><small>{length(p.mins)} · {placeName(p.place)}</small></div><button class="rtv-ib" aria-label={t('Settings of {title}', { title: p.title })} title={t('Settings')} onClick={() => setKind({ page: p })}><Icon name="gear" /></button></div>
-					<div class="acts"><button class="rtv-btn s" onClick={() => copy(p.link)}><Icon name="link" />{t('Copy link')}</button><a class="rtv-btn s" href={p.link} target="_blank" rel="noopener noreferrer">{t('Open page')}</a></div>
+					<div class="top"><div><b>{p.title}</b><small>{length(p.mins)} · {placeName(p.place)}{p.team !== '' ? ` · ${modeName(p.team)}` : ''}</small></div><button class="rtv-ib" aria-label={t('Settings of {title}', { title: p.title })} title={t('Settings')} onClick={() => setKind({ page: p })}><Icon name="gear" /></button></div>
+					<div class="acts"><button class="rtv-btn s" onClick={() => copy(p.link)}><Icon name="link" />{t('Copy link')}</button><a class="rtv-btn s" href={p.link} target="_blank" rel="noopener noreferrer">{t('Open page')}</a><button class="rtv-btn s" onClick={() => setTeam(p)}><Icon name="people" />{t('Team')}</button>{p.team !== '' && <button class="rtv-btn s" onClick={() => setShift({ id: p.id, title: p.title, hours: p.hours, shift: p.shift, zone: p.zone })}><Icon name="cal" />{t('My shift')}</button>}</div>
 					<Switch on={p.on} set={(v) => void toggle(p, v)} label={p.on ? t('Can be booked') : t('Switched off')} />
 				</li>)}</ul> : types.allowed && <div class="rtv-bk-first"><h2>{t('Let others pick a time')}</h2><p>{t('Give it a title, a duration and your free hours. You get a link to send; whoever opens it needs no account.')}</p><button class="rtv-btn go" onClick={make}><Icon name="plus" />{t('New appointment type')}</button></div>}
 			</section>
+			<Shared list={types.shared} shift={setShift} done={load} />
+			<Numbers stamp={stamp} types={types.pages} />
 			{(types.pages.length > 0 || list.length > 0) && <details class="rtv-bk-old" onToggle={(e) => { if (e.currentTarget.open && !showOld.current) { showOld.current = true; load() } }}>
 				<summary>{t('Past appointments')}</summary>
 				{!old ? <div class="rtv-wait" aria-label={t('Loading')} /> : old.length ? <ul class="rtv-bk-list">{old.map((b) => <Row key={b.id} b={b} past {...rows} />)}</ul> : <p class="none">{t('Nothing yet.')}</p>}
 			</details>}
 		</>}
+		{team && <TeamModal page={team} close={() => setTeam(null)} done={load} />}
+		{shift && <ShiftModal type={shift} close={() => setShift(null)} done={load} />}
 		{kind && <Kind page={kind.page} close={() => setKind(null)} done={(made) => { load(); if (made) copy(made.link) }} />}
 		{move && <Move b={move} horizon={types?.pages.find((p) => p.id === move.pageId)?.horizon ?? 60} close={() => setMove(null)} done={load} />}
 		{stop && <Stop b={stop.b} what={stop.what} close={() => setStop(null)} done={load} />}

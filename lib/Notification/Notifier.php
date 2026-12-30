@@ -43,7 +43,7 @@ class Notifier implements INotifier {
 		if (in_array($n->getSubject(), ['asks', 'nudge', 'recall', 'well', 'message', 'mention'], true) && !empty($p['message']) && !$this->stands($n, $p)) {
 			throw new AlreadyProcessedException();
 		}
-		if (str_starts_with($n->getSubject(), 'book')) {
+		if (str_starts_with($n->getSubject(), 'book') || str_starts_with($n->getSubject(), 'team')) {
 			return $this->booking($n, $l, $p, $languageCode);
 		}
 		$room = (string)($p['room'] ?? '');
@@ -106,6 +106,9 @@ class Notifier implements INotifier {
 
 	/** About an appointment somebody from outside booked. */
 	private function booking(INotification $n, \OCP\IL10N $l, array $p, string $languageCode): INotification {
+		if (str_starts_with($n->getSubject(), 'team')) {
+			return $this->team($n, $l, $p);
+		}
 		$who = (string)($p['client'] ?? '');
 		$zone = \OCP\Server::get(\OCP\IConfig::class)->getUserValue($n->getUser(), 'core', 'timezone', '') ?: 'UTC';
 		$when = \OCP\Server::get(\OCP\IDateTimeFormatter::class)->formatDateTime((int)($p['when'] ?? 0), 'medium', 'short', new \DateTimeZone($zone), $l);
@@ -122,6 +125,24 @@ class Notifier implements INotifier {
 		$link = $this->urls->linkToRouteAbsolute('roundtable.page.index') . '#bookings';
 		$n->setParsedSubject($subject)->setParsedMessage($when . ' · ' . (string)($p['room'] ?? ''))->setLink($link)
 			->setIcon($this->urls->getAbsoluteURL($this->urls->imagePath(Application::APP_ID, 'table-dark.svg')));
+		$a = $n->createAction();
+		$a->setLabel('open')->setParsedLabel($l->t('Open'))->setPrimary(true)->setLink($link, 'WEB');
+		$n->addParsedAction($a);
+		return $n;
+	}
+
+	/** About being asked to take appointments together, and the answer to it. */
+	private function team(INotification $n, \OCP\IL10N $l, array $p): INotification {
+		$by = $this->users->getDisplayName((string)($p['by'] ?? '')) ?? (string)($p['by'] ?? '');
+		$title = (string)($p['room'] ?? '');
+		$subject = match ($n->getSubject()) {
+			'teamAsk' => $l->t('%1$s asks you to take appointments together: %2$s', [$by, $title]),
+			'teamYes' => $l->t('%1$s now takes appointments with you: %2$s', [$by, $title]),
+			'teamNo' => $l->t('%1$s does not take part in: %2$s', [$by, $title]),
+			default => throw new UnknownNotificationException(),
+		};
+		$link = $this->urls->linkToRouteAbsolute('roundtable.page.index') . '#bookings';
+		$n->setParsedSubject($subject)->setLink($link)->setIcon($this->urls->getAbsoluteURL($this->urls->imagePath(Application::APP_ID, 'table-dark.svg')));
 		$a = $n->createAction();
 		$a->setLabel('open')->setParsedLabel($l->t('Open'))->setPrimary(true)->setLink($link, 'WEB');
 		$n->addParsedAction($a);

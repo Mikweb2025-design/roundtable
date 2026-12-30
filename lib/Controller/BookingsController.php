@@ -29,6 +29,7 @@ class BookingsController extends Base {
 		private BookingService $bookings,
 		private SlotService $slots,
 		private CalendarService $calendar,
+		private \OCA\RoundTable\Service\TeamService $team,
 		private BookMail $mail,
 		private \OCA\RoundTable\Service\BookExtraService $extra,
 	) {
@@ -71,6 +72,42 @@ class BookingsController extends Base {
 		return $this->answer(function () use ($id): void {
 			$this->pages->remove($this->uid(), $id);
 		});
+	}
+
+	#[NoAdminRequired]
+	#[UserRateLimit(limit: 30, period: 600)]
+	public function setTeam(int $id, string $mode = '', array $members = []): JSONResponse {
+		return $this->answer(function () use ($id, $mode, $members): array {
+			$this->team->set($this->pages->mine($this->uid(), $id), $mode, $members);
+			return $this->pages->view($this->pages->mine($this->uid(), $id));
+		});
+	}
+
+	#[NoAdminRequired]
+	#[UserRateLimit(limit: 30, period: 600)]
+	public function seat(int $id, string $answer = ''): JSONResponse {
+		return $this->answer(function () use ($id, $answer): void {
+			$this->team->answer($this->uid(), $id, $answer);
+		});
+	}
+
+	#[NoAdminRequired]
+	public function shift(int $id, ?array $hours = null): JSONResponse {
+		return $this->answer(function () use ($id, $hours): void {
+			$this->team->shift($this->uid(), $id, $hours);
+		});
+	}
+
+	#[NoAdminRequired]
+	#[UserRateLimit(limit: 60, period: 60)]
+	public function week(int $id): JSONResponse {
+		return $this->answer(fn () => $this->team->week($this->uid(), $id, time()));
+	}
+
+	#[NoAdminRequired]
+	#[UserRateLimit(limit: 60, period: 60)]
+	public function numbers(int $id, int $days = 90): JSONResponse {
+		return $this->answer(fn () => $this->team->numbers($this->uid(), $id, $days, time()));
 	}
 
 	#[NoAdminRequired]

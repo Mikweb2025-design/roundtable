@@ -8,8 +8,6 @@ declare(strict_types=1);
 namespace OCA\RoundTable\Service;
 
 use OCA\RoundTable\Exception\Refused;
-use OCP\IAppConfig;
-use OCP\IGroupManager;
 use OCP\IUserManager;
 use OCP\Security\ISecureRandom;
 use Psr\Log\LoggerInterface;
@@ -35,21 +33,14 @@ class BookingService {
 		private BookMail $mail,
 		private Notifier $notifier,
 		private IUserManager $users,
-		private IGroupManager $groups,
-		private IAppConfig $config,
+		private TeamService $team,
 		private ISecureRandom $random,
 		private LoggerInterface $logger,
 	) {
 	}
 
-	/** The administrator may switch appointments off, or keep them to some groups. */
 	public function allowed(string $uid): bool {
-		if ($this->config->getValueString('roundtable', 'booking', 'on') === 'off') {
-			return false;
-		}
-		$only = $this->config->getValueArray('roundtable', 'booking_groups');
-		$user = $this->users->get($uid);
-		return $user !== null && $user->isEnabled() && (!$only || array_intersect($only, $this->groups->getUserGroupIds($user)));
+		return $this->team->allowed($uid);
 	}
 
 	/** A page that can be booked. Unknown and switched off look the same. */
@@ -64,14 +55,16 @@ class BookingService {
 	/** All that somebody without an account learns. */
 	public function publicPage(array $page): array {
 		return ['title' => $page['title'], 'about' => $page['about'], 'place' => $page['place'], 'placeText' => $page['place_text'], 'mins' => $page['mins'],
-			'accent' => $page['accent'], 'brand' => $page['brand'] === 1, 'host' => $this->hostView($page['uid']), 'zone' => $page['zone'],
+			// All together: the client meets all of them, so all are named. With turns it is open who it will be.
+			'accent' => $page['accent'], 'brand' => $page['brand'] === 1, 'host' => $this->hostView($page, $page['team'] === 'all' ? array_map('strval', array_keys($this->team->seats($page))) : [$page['uid']]), 'zone' => $page['zone'],
 			'asks' => json_decode($page['asks'] ?: '[]', true) ?: [], 'words' => (object)(json_decode($page['words'] ?: '{}', true) ?: []), 'waits' => $page['waits'] === 1,
 			'from' => time() + $page['notice'] * 60, 'to' => time() + $page['horizon'] * 86400, 'checkMail' => $page['check_mail'] === 1, 'approve' => $page['approve'] === 1];
 	}
 
-	private function hostView(string $uid): array {
-		$user = $this->users->get($uid);
-		return ['name' => $user?->getDisplayName() ?? '', 'photo' => $user?->getAvatarImage(64) !== null];
+	/** @param list<string> $uids who the client meets; only the owner of the page has a photo there */
+	private function hostView(array $page, array $uids): array {
+		return ['name' => implode(', ', array_map(fn ($u) => $this->users->get($u)?->getDisplayName() ?? '', $uids)),
+			'photo' => $uids === [$page['uid']] && $this->users->get($page['uid'])?->getAvatarImage(64) !== null];
 	}
 
 	/** @return list<int> */
@@ -102,8 +95,10 @@ class BookingService {
 		$mail = RoomService::emails([(string)($in['mail'] ?? '')])[0] ?? throw new Refused('mail_bad', 400);
 		$start = (int)($in['start'] ?? 0);
 		$this->wanted($page, $start, $now, true);
-		$open = $this->db->all('rtv_bookings', ['uid' => $page['uid'], 'client_mail' => $mail, 'state' => self::OPEN, 'starts_at' => ['>', $now]]);
-		if (count($open) >= self::PER_MAIL || $this->db->count('rtv_bookings', ['uid' => $page['uid'], 'created_at' => ['>', $now - 86400]]) >= self::PER_DAY) {
+		// Counted over all types of the owner, whoever in the team they went to.
+		$types = array_column($this->db->all('rtv_pages', ['uid' => $page['uid']]), 'id');
+		$open = $this->db->all('rtv_bookings', ['page_id' => $types, 'client_mail' => $mail, 'state' => self::OPEN, 'starts_at' => ['>', $now]]);
+		if (count($open) >= self::PER_MAIL || $this->db->count('rtv_bookings', ['page_id' => $types, 'created_at' => ['>', $now - 86400]]) >= self::PER_DAY) {
 			throw new Refused('many', 429);
 		}
 		$lang = substr((string)($in['lang'] ?? ''), 0, 2);
@@ -112,17 +107,9 @@ class BookingService {
 			'client_name' => $name, 'client_mail' => $mail, 'client_zone' => self::zone((string)($in['zone'] ?? ''), $page['zone']),
 			'lang' => in_array($lang, ['de', 'it'], true) ? $lang : 'en', 'note' => RoomService::clean((string)($in['note'] ?? ''), 2000), 'answers' => json_encode(self::answers($page, (array)($in['answers'] ?? []))),
 			'starts_at' => $start, 'ends_at' => $start + $page['mins'] * 60, 'files' => '[]', 'state' => 'hold', 'hold_until' => $now + self::HOLD, 'created_at' => $now];
-		$b['id'] = $this->db->transaction(function () use ($page, $b, $start): int {
-			$id = $this->db->insert('rtv_bookings', $b);
-			$this->take($page, $id, $start);
-			return $id;
-		});
+		$b = $this->place($page, $b, $start, $now);
 		$b += ['seq' => 0, 'day_mail' => 0, 'hour_mail' => 0, 'post' => '', 'reason' => '', 'wiped' => 0, 'late' => 0, 'offer' => 0, 'deal' => '', 'wait' => 0, 'earlier' => 0, 'earlier_until' => 0, 'video' => 0];
 		try {
-			// The cells keep two bookings apart; the calendar is asked for real only now, never from memory.
-			if (!SlotService::clear($page, $start, $this->slots->busy($page, $start, $start + 1))) {
-				throw new Refused('slot_taken', 409);
-			}
 			if ($page['check_mail'] === 1) {
 				if (!$this->mail->client($b, $page, 'confirm')) {
 					throw new Refused('mail_bad', 400);
@@ -138,6 +125,47 @@ class BookingService {
 		}
 		// Before the address is confirmed the secret goes only into the mail, never back to whoever typed the address.
 		return $b['state'] === 'hold' ? ['token' => '', 'code' => '', 'state' => 'hold'] : ['token' => $b['token'], 'code' => $b['code'], 'state' => $b['state']];
+	}
+
+	/**
+	 * Holds the time for those who take it. With turns they are asked in order until one of them is really free.
+	 * The cells keep two bookings apart; the calendar is asked for real only now, never from memory.
+	 */
+	private function place(array $page, array $b, int $start, int $now): array {
+		$seats = $this->team->seats($page);
+		$able = $this->slots->options($page, $now, $start, $start + 1)[$start] ?? throw new Refused('slot_taken', 409);
+		if ($page['team'] === 'turn') {
+			[$load, $last] = $this->team->load($able, $now);
+			$tries = array_map(fn ($u) => [$u, []], Shifts::order($able, $load, array_map(fn ($s) => $s['weight'], $seats), $last));
+		} else {
+			// Everybody sits in; the appointment itself belongs to the owner of the page.
+			$tries = [[$page['uid'], array_values(array_filter($able, fn ($u) => $u !== $page['uid']))]];
+		}
+		foreach ($tries as [$uid, $with]) {
+			$row = ['uid' => $uid, 'team' => $with ? json_encode(array_map(fn ($u) => ['u' => $u], $with)) : ''] + $b;
+			try {
+				$row['id'] = $this->db->transaction(function () use ($page, $row, $start): int {
+					$id = $this->db->insert('rtv_bookings', $row);
+					$this->take($page, $id, $start, TeamService::who($row));
+					return $id;
+				});
+			} catch (Refused $e) {
+				if ($e->getMessage() !== 'slot_taken') {
+					throw $e;
+				}
+				continue;
+			}
+			try {
+				if ($this->slots->clearFor($page, TeamService::who($row), $start)) {
+					return $row;
+				}
+			} catch (\Throwable $e) {
+				$this->drop($row['id']);
+				throw $e;
+			}
+			$this->drop($row['id']);
+		}
+		throw new Refused('slot_taken', 409);
 	}
 
 	/** What was answered, together with the question as it stood then. */
@@ -167,11 +195,14 @@ class BookingService {
 		}
 	}
 
-	/** Inside a transaction: all cells or none. In rising order, so that two requests never wait for each other. */
-	private function take(array $page, int $id, int $start): void {
-		foreach (SlotService::cells($page, $start) as $cell) {
-			if (!$this->db->insertNew('rtv_cells', ['uid' => $page['uid'], 'cell' => $cell, 'booking_id' => $id])) {
-				throw new Refused('slot_taken', 409);
+	/** Inside a transaction: all cells of everybody or none. In a fixed order, so that two requests never wait for each other. @param list<string> $uids */
+	private function take(array $page, int $id, int $start, array $uids): void {
+		sort($uids);
+		foreach ($uids as $uid) {
+			foreach (SlotService::cells($page, $start) as $cell) {
+				if (!$this->db->insertNew('rtv_cells', ['uid' => $uid, 'cell' => $cell, 'booking_id' => $id])) {
+					throw new Refused('slot_taken', 409);
+				}
 			}
 		}
 		if ($page['day_max'] < 1) {
@@ -238,9 +269,11 @@ class BookingService {
 	/** Room, guest and event, then the booking counts. If one of them fails nothing of it stays. */
 	private function finish(array $page, array $b, string $from): array {
 		$room = null;
+		$with = array_values(array_slice(TeamService::who($b), 1));
+		$seated = [];
 		try {
 			$room = $this->rooms->create($b['uid'], ['name' => RoomService::clean($page['title'] . ' · ' . $b['client_name'], 200), 'kind' => 'meeting', 'about' => $b['note'],
-				'start' => $b['starts_at'], 'minutes' => $page['mins'], 'guests' => true, 'lobby' => true, 'quiet' => true]);
+				'start' => $b['starts_at'], 'minutes' => $page['mins'], 'guests' => true, 'lobby' => true, 'quiet' => true, 'members' => $with]);
 			$this->outside->add($room, $b['uid'], [$b['client_mail'] => $b['client_name']]);
 			$ref = $this->calendar->create($b['uid'], $room, $this->rooms->link($room), [], $page['place'] === 'video' ? null : $page['place_text']);
 			if ($ref === null) {
@@ -248,14 +281,23 @@ class BookingService {
 			}
 			[$room['cal_uri'], $room['cal_object']] = $ref;
 			$this->db->update('rtv_rooms', ['cal_uri' => $ref[0], 'cal_object' => $ref[1]], ['id' => $room['id']]);
+			// Colleagues who sit in get an entry of their own, without anybody being invited.
+			foreach ($with as $uid) {
+				$own = $this->calendar->create($uid, $room, $this->rooms->link($room), [], $page['place'] === 'video' ? null : $page['place_text']);
+				if ($own === null) {
+					throw new Refused('calendar_down', 503);
+				}
+				$seated[] = ['u' => $uid, 'uri' => $own[0], 'obj' => $own[1]];
+			}
 			$near = $b['starts_at'] - time();
 			// Nobody is reminded right after booking: a reminder that would be due already counts as sent.
-			if (!$this->change($b, $from, ['state' => 'booked', 'room_id' => $room['id'], 'hold_until' => 0,
+			if (!$this->change($b, $from, ['state' => 'booked', 'room_id' => $room['id'], 'hold_until' => 0, 'team' => $seated ? json_encode($seated) : '',
 				'day_mail' => $near < 26 * 3600 ? time() : 0, 'hour_mail' => $near < 2 * 3600 ? time() : 0])) {
 				throw new Refused('not_now', 409);
 			}
 		} catch (\Throwable $e) {
 			if ($room !== null) {
+				$this->copies(['team' => json_encode($seated)], $room, fn ($r) => $this->calendar->change($r, null, true));
 				$this->calendar->change($room, null, true);
 				$this->rooms->delete($room);
 			}
@@ -266,9 +308,18 @@ class BookingService {
 		return $b;
 	}
 
+	/** The entries colleagues have in their own calendars. */
+	private function copies(array $b, array $room, callable $do): void {
+		foreach (json_decode($b['team'] ?: '[]', true) ?: [] as $m) {
+			if (!empty($m['obj'])) {
+				$do(['owner' => $m['u'], 'cal_uri' => $m['uri'], 'cal_object' => $m['obj']] + $room);
+			}
+		}
+	}
+
 	public function tell(array $page, array $b, string $subject, ?string $mail): void {
 		try {
-			$this->notifier->send([$b['uid']], $subject, ['token' => '', 'name' => $page['title']],
+			$this->notifier->send(TeamService::who($b), $subject, ['token' => '', 'name' => $page['title']],
 				['client' => $b['client_name'], 'when' => $b['starts_at']], 'booking', (string)$b['id']);
 			if ($mail !== null) {
 				$this->mail->host($b, $page, $mail);
@@ -311,7 +362,7 @@ class BookingService {
 	public function clientView(array $page, array $b): array {
 		$open = in_array($b['state'], self::OPEN, true) && $b['ends_at'] > time();
 		return ['state' => $b['state'], 'start' => $b['starts_at'], 'end' => $b['ends_at'], 'mins' => intdiv($b['ends_at'] - $b['starts_at'], 60), 'title' => $page['title'],
-			'place' => $page['place'], 'placeText' => $page['place_text'], 'accent' => $page['accent'], 'brand' => $page['brand'] === 1, 'host' => $this->hostView($page['uid']),
+			'place' => $page['place'], 'placeText' => $page['place_text'], 'accent' => $page['accent'], 'brand' => $page['brand'] === 1, 'host' => $this->hostView($page, TeamService::who($b)),
 			'slug' => $page['slug'], 'clientName' => $b['client_name'], 'zone' => $b['client_zone'], 'hostZone' => $page['zone'], 'join' => $this->join($page, $b),
 			'canMove' => $open && $b['state'] !== 'hold' && $b['starts_at'] > time() && $b['seq'] < self::MOVES && $page['state'] === 'on' && $this->allowed($page['uid']),
 			'canCancel' => $open && $b['starts_at'] > time(), 'holdUntil' => $b['hold_until'], 'reason' => $b['reason'],
@@ -339,17 +390,45 @@ class BookingService {
 		return $room === null ? null : $this->rooms->link($room);
 	}
 
-	/** @return list<array> */
+	/**
+	 * What somebody has to do with: what is theirs, what they sit in, and what was booked on types of theirs.
+	 * Of an appointment with a colleague the owner sees who and when, not what the client wrote.
+	 * @return list<array>
+	 */
 	public function listing(string $uid, bool $past): array {
-		$pages = array_column($this->db->all('rtv_pages', ['uid' => $uid]), null, 'id');
-		$where = ['uid' => $uid] + ($past ? ['starts_at' => ['<', time()]] : ['state' => self::OPEN]);
+		$time = $past ? ['starts_at' => ['<', time()]] : ['state' => self::OPEN];
+		$own = array_column($this->db->all('rtv_pages', ['uid' => $uid]), null, 'id');
+		$seats = array_column($this->db->all('rtv_page_hosts', ['uid' => $uid, 'state' => 'yes']), 'page_id');
+		$found = [];
+		foreach ([['uid' => $uid], ['page_id' => array_keys($own)], ['page_id' => $seats]] as $k => $where) {
+			foreach ($this->db->all('rtv_bookings', $where + $time, 'starts_at', $past, 200) as $b) {
+				if ($k < 2 || in_array($uid, TeamService::who($b), true)) {
+					$found[$b['id']] = $b;
+				}
+			}
+		}
+		usort($found, fn ($a, $b) => ($past ? -1 : 1) * ($a['starts_at'] <=> $b['starts_at']));
+		$pages = $own;
 		$out = [];
-		foreach ($this->db->all('rtv_bookings', $where, 'starts_at', $past, 200) as $b) {
-			if (isset($pages[$b['page_id']]) && ($past ? $b['state'] !== 'hold' : $b['ends_at'] > time())) {
-				$out[] = $this->row($pages[$b['page_id']], $b);
+		foreach (array_slice($found, 0, 200) as $b) {
+			$pages[$b['page_id']] ??= $this->db->one('rtv_pages', ['id' => $b['page_id']]);
+			$page = $pages[$b['page_id']];
+			if ($page !== null && ($past ? $b['state'] !== 'hold' : $b['ends_at'] > time())) {
+				$out[] = $this->shown($uid, $page, $b);
 			}
 		}
 		return $out;
+	}
+
+	private function shown(string $uid, array $page, array $b): array {
+		$who = TeamService::who($b);
+		$row = $this->row($page, $b) + ['mine' => $b['uid'] === $uid, 'with' => count($who) > 1 || $b['uid'] !== $uid ? array_map(fn ($u) => $this->team->name($u), $who) : []];
+		if ($row['mine']) {
+			return $row;
+		}
+		$sits = in_array($uid, $who, true);
+		return ['post' => 'sent', 'files' => [], 'deal' => null, 'room' => false, 'video' => false, 'clientMail' => '',
+			'join' => $sits ? $row['join'] : null] + ($sits ? [] : ['note' => '', 'answers' => []]) + $row;
 	}
 
 	/** The client confirms their address. */
@@ -358,7 +437,7 @@ class BookingService {
 			throw new Refused('not_now', 409);
 		}
 		// The host may have taken the time for something else while the mail was waiting.
-		if (!SlotService::clear($page, $b['starts_at'], $this->slots->busy($page, $b['starts_at'], $b['starts_at'] + 1))) {
+		if (!$this->slots->clearFor($page, TeamService::who($b), $b['starts_at'])) {
 			throw new Refused('slot_taken', 409);
 		}
 		return $page['approve'] === 1 ? $this->ask($page, $b) : $this->finish($page, $b, 'hold');
@@ -393,6 +472,7 @@ class BookingService {
 		$room = $b['room_id'] > 0 ? $this->db->one('rtv_rooms', ['id' => $b['room_id']]) : null;
 		if ($room !== null) {
 			$host = new Actor($b['uid'], $this->rooms->name($b['uid']), $b['uid'], 'owner');
+			$this->copies($b, $room, fn ($r) => $this->calendar->change($r, null, true));
 			// The client is named as told: the mail about it is written here, once.
 			\OCP\Server::get(MeetingService::class)->cancel($room, $host, [$b['client_mail']]);
 			if ($by !== 'calendar') {
@@ -426,10 +506,21 @@ class BookingService {
 			return $b;
 		}
 		$this->wanted($page, $start, time(), $by === 'client');
-		if (!SlotService::clear($page, $start, $this->slots->busy($page, $start, $start + 1, $this->slots->eventUid($b)))) {
+		if (!$this->inShift($page, $b, $start) || !$this->slots->clearFor($page, TeamService::who($b), $start, $this->slots->eventUid($b))) {
 			throw new Refused('slot_taken', 409);
 		}
 		return $this->shiftTo($page, $b, $start, $by);
+	}
+
+	/** A new time has to lie in the shift of everybody who keeps the appointment. */
+	private function inShift(array $page, array $b, int $start): bool {
+		$seats = $this->team->seats($page);
+		foreach (TeamService::who($b) as $uid) {
+			if (!Shifts::covers($seats[$uid]['hours'] ?? null, $page['zone'], $start, $page['mins'])) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	/** An offered time may have been filled in the calendar meanwhile, or bookings switched off. */
@@ -437,7 +528,7 @@ class BookingService {
 		if ($page['state'] !== 'on' || !$this->allowed($page['uid'])) {
 			throw new Refused('not_now', 409);
 		}
-		if (!SlotService::clear($page, $start, $this->slots->busy($page, $start, $start + 1, $this->slots->eventUid($b)))) {
+		if (!$this->inShift($page, $b, $start) || !$this->slots->clearFor($page, TeamService::who($b), $start, $this->slots->eventUid($b))) {
 			throw new Refused('slot_taken', 409);
 		}
 	}
@@ -445,12 +536,12 @@ class BookingService {
 	/** Whether nobody else holds any of the time a start would take. */
 	public function open(array $page, array $b, int $start): bool {
 		$cells = SlotService::cells($page, $start);
-		foreach ($this->db->all('rtv_cells', ['uid' => $page['uid'], 'cell' => $cells]) as $c) {
+		foreach ($this->db->all('rtv_cells', ['uid' => TeamService::who($b), 'cell' => $cells]) as $c) {
 			if ($c['booking_id'] !== $b['id'] && $c['booking_id'] !== -$b['id']) {
 				return false;
 			}
 		}
-		return SlotService::clear($page, $start, $this->slots->busy($page, $start, $start + 1, $this->slots->eventUid($b)));
+		return $this->inShift($page, $b, $start) && $this->slots->clearFor($page, TeamService::who($b), $start, $this->slots->eventUid($b));
 	}
 
 	/** Takes the new time, whole or not at all, and tells everybody. */
@@ -459,7 +550,7 @@ class BookingService {
 		$this->db->transaction(function () use ($page, $b, $start, $set): void {
 			$this->release($b['id']);
 			$this->release(-$b['id']); // a time that was held for them
-			$this->take($page, $b['id'], $start);
+			$this->take($page, $b['id'], $start, TeamService::who($b));
 			if ($this->db->update('rtv_bookings', $set, ['id' => $b['id'], 'state' => $b['state'], 'seq' => $b['seq']]) !== 1) {
 				throw new Refused('not_now', 409);
 			}
@@ -473,6 +564,7 @@ class BookingService {
 			if (!$this->calendar->move($room, $b['starts_at'], $b['ends_at'])) {
 				$this->logger->error('Round Table moved an appointment, but its calendar entry still has the old time', ['app' => 'roundtable', 'booking' => $b['id']]);
 			}
+			$this->copies($b, $room, fn ($r) => $this->calendar->move($r, $b['starts_at'], $b['ends_at']));
 			$this->db->bump($room['id']);
 		}
 		$this->mail->client($b, $page, 'moved');
@@ -515,11 +607,14 @@ class BookingService {
 			$this->release($b['id']);
 			$from = $start - $page['pad_before'] * 60;
 			$to = $end + $page['pad_after'] * 60;
-			foreach (range(intdiv($from, SlotService::CELL), intdiv($to - 1, SlotService::CELL)) as $cell) {
-				$this->db->insertNew('rtv_cells', ['uid' => $page['uid'], 'cell' => $cell, 'booking_id' => $b['id']]);
+			foreach (TeamService::who($b) as $uid) {
+				foreach (range(intdiv($from, SlotService::CELL), intdiv($to - 1, SlotService::CELL)) as $cell) {
+					$this->db->insertNew('rtv_cells', ['uid' => $uid, 'cell' => $cell, 'booking_id' => $b['id']]);
+				}
 			}
 			$this->db->update('rtv_bookings', $set, ['id' => $b['id']]);
 		});
+		$this->copies($b, $room, fn ($r) => $this->calendar->move($r, $start, $end));
 		$this->mail->client($set + $b, $page, 'moved');
 	}
 
@@ -557,11 +652,32 @@ class BookingService {
 			$this->release($b['id']);
 		}
 		$this->db->delete('rtv_bookings', ['page_id' => $page['id']]);
+		$this->db->delete('rtv_page_hosts', ['page_id' => $page['id']]);
 		$this->db->delete('rtv_pages', ['id' => $page['id']]);
 	}
 
 	/** An account is deleted. */
 	public function forget(string $uid): void {
+		// Appointments on types of colleagues that were with this person: the client is told.
+		foreach ($this->db->all('rtv_bookings', ['uid' => $uid, 'state' => self::OPEN, 'starts_at' => ['>', time()]]) as $b) {
+			$page = $this->db->one('rtv_pages', ['id' => $b['page_id']]);
+			if ($page !== null && $page['uid'] !== $uid) {
+				try {
+					$this->off($page, $b, 'host');
+				} catch (\Throwable $e) {
+					$this->logger->warning('Round Table could not call off an appointment of a deleted account', ['app' => 'roundtable', 'exception' => $e]);
+				}
+			}
+		}
+		// Where they only sat in, the appointment goes on without them.
+		foreach ($this->db->all('rtv_bookings', ['page_id' => array_column($this->db->all('rtv_page_hosts', ['uid' => $uid]), 'page_id'), 'state' => self::OPEN]) as $b) {
+			$with = json_decode($b['team'] ?: '[]', true) ?: [];
+			$left = array_values(array_filter($with, fn ($m) => $m['u'] !== $uid));
+			if (count($left) !== count($with)) {
+				$this->db->update('rtv_bookings', ['team' => $left ? json_encode($left) : ''], ['id' => $b['id']]);
+			}
+		}
+		$this->db->delete('rtv_page_hosts', ['uid' => $uid]);
 		foreach ($this->db->all('rtv_pages', ['uid' => $uid]) as $page) {
 			try {
 				$this->removePage($page);
@@ -593,10 +709,12 @@ class BookingService {
 				}
 				try {
 					$this->db->transaction(function () use ($page, $b, $start, $now): void {
-						foreach (SlotService::cells($page, $start) as $cell) {
-							// Their own appointment may reach into that time; that part is theirs already.
-							if (!$this->db->insertNew('rtv_cells', ['uid' => $page['uid'], 'cell' => $cell, 'booking_id' => -$b['id']])) {
-								throw new Refused('slot_taken', 409);
+						foreach (TeamService::who($b) as $who) {
+							foreach (SlotService::cells($page, $start) as $cell) {
+								// Their own appointment may reach into that time; that part is theirs already.
+								if (!$this->db->insertNew('rtv_cells', ['uid' => $who, 'cell' => $cell, 'booking_id' => -$b['id']])) {
+									throw new Refused('slot_taken', 409);
+								}
 							}
 						}
 						// Asked in the same step: cancelled or moved meanwhile, nothing is held for them.

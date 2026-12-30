@@ -1503,6 +1503,18 @@ Vom ersten Klick bis zur Vereinbarung läuft alles über die Terminseite.
 - Wer es wünscht, erfährt von frei werdenden früheren Zeiten und hat 30 Minuten zum Annehmen.
 - Die Seite lässt sich in eigene Websites einbetten und in weitere Sprachen übersetzen.
 
+### Gemeinsam Termine übernehmen
+
+Eine Terminart kann mehreren gehören: abwechselnd oder alle zusammen. Die Tafel dieser Woche zeigt, wer wann da ist, was gebucht ist und wo Lücken bleiben.
+
+1. Wähle unter **Termine** bei der Terminart **Team**, dann **Abwechselnd** oder **Alle zusammen**, und frag Kolleginnen und Kollegen.
+2. Wer gefragt wird, sagt unter **Termine** zu oder ab. Erst danach werden ihm Termine zugeteilt.
+3. Mit **Meine Schicht** legt jede Person fest, zu welchen offenen Zeiten sie übernimmt.
+4. Unter **Statistik** siehst du gebuchte, abgesagte und verschobene Termine, gefragte Tage und wer sie übernommen hat.
+
+- Von Kalendern wird nur gefragt, ob jemand frei ist, nie, was darin steht.
+- Abwechselnd heißt: wer in den nächsten 30 Tagen die wenigsten Termine hat, bei Gleichstand wer am längsten keinen bekam.
+
 ## Für die Verwaltung
 
 <a id="connections"></a>
