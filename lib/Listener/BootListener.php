@@ -26,6 +26,10 @@ class BootListener implements IEventListener {
 				Util::addScript(Application::APP_ID, 'roundtable-l10n-calendar');
 				Util::addStyle(Application::APP_ID, 'calendar');
 			}
+			if ($event->getResponse()->getApp() === 'files') {
+				Util::addScript(Application::APP_ID, 'roundtable-l10n-about');
+				Util::addStyle(Application::APP_ID, 'about');
+			}
 		}
 	}
 }

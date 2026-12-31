@@ -2474,5 +2474,28 @@
  "_No appointment in this time; %n request was not accepted or not confirmed._::_No appointment in this time; %n requests were not accepted or not confirmed._": [
   "Nessun appuntamento in questo periodo; %n richiesta non è stata accettata o confermata.",
   "Nessun appuntamento in questo periodo; %n richieste non sono state accettate o confermate."
- ]
+ ],
+ "Add somebody": "Aggiungi qualcuno",
+ "How long": "Quanto dura",
+ "Send the invitations": "Manda gli inviti",
+ "Open the table": "Apri il tavolo",
+ "Everybody at the table can read this document.": "Tutti al tavolo possono leggere questo documento.",
+ "Nobody is invited yet. You can also do that at the table.": "Nessuno è ancora invitato. Si può fare anche al tavolo.",
+ "Nobody found": "Nessuno trovato",
+ "Look at the room": "Guarda la stanza",
+ "It is planned": "È in programma",
+ "Talk about it at the table": "Parlane al tavolo",
+ "There is a table for this already.": "C’è già un tavolo per questo.",
+ "Go on there": "Continua lì",
+ "Nothing has been decided here yet": "Qui non è ancora stato deciso niente",
+ "Talk about this document at a round table. What you decide will stand here, next to it.": "Parlate di questo documento a una tavola rotonda. Quello che decidete resterà qui accanto.",
+ "They are talking now": "Se ne sta parlando ora",
+ "Still to do": "Ancora da fare",
+ "Done already: {n}": "Già fatti: {n}",
+ "Go to the table": "Vai al tavolo",
+ "Everybody who can open this file may read this": "Chi può aprire questo file può leggere questo",
+ "Title, decisions and tasks. Never the conversation.": "Titolo, decisioni e compiti. Mai la conversazione.",
+ "Shown to you by those who were at the table.": "Condiviso da chi era al tavolo.",
+ "Only those at the table see this.": "Lo vede solo chi è al tavolo.",
+ "Round Table": "Tavola rotonda"
 }

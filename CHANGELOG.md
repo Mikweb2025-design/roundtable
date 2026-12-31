@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.38.0
+2026-12-31. A document and its table: talk about a file from inside the Files app.
+
+- "Talk about it at the table" in the menu of every file you may share. It opens a room with the document already on the table, now or for a later time.
+- Whoever has the document already is proposed. Owners see everybody they shared it with; others see the owner and whom they gave it to themselves.
+- A tab next to the file shows what was decided about it, who wrote it down and when, which tasks are still open and by when.
+- Only members of the room see that. Whoever runs the room can show title, decisions and tasks to everybody who can open the file. The conversation is never shown there.
+- Fixed: a file shared with you without the right to download could still be put into a room.
+- Database: one new table that links a room to its document.
+
 ## 0.37.0
 2026-12-30. Team, shifts, statistics: the table of this week.
 

@@ -71,9 +71,9 @@ class FileService {
 		if (!$node->isShareable() || !$node->isReadable()) {
 			return false;
 		}
-		// A share without download must not leak through a room.
+		// A share without download must not leak through a room. The storage comes wrapped in others, which pass the question on without having the method themselves.
 		$storage = $node->getStorage();
-		if ($storage->instanceOfStorage(ISharedStorage::class) && method_exists($storage, 'getShare')) {
+		if ($storage->instanceOfStorage(ISharedStorage::class) && is_callable([$storage, 'getShare'])) {
 			$attr = $storage->getShare()?->getAttributes();
 			return $attr === null || $attr->getAttribute('permissions', 'download') !== false;
 		}

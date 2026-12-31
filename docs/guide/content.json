@@ -2642,6 +2642,38 @@
 							"Taking turns means: whoever has the fewest appointments in the next 30 days, and on a tie whoever waited longest."
 						]
 					}
+				},
+				{
+					"id": "about",
+					"pics": [],
+					"de": {
+						"title": "Über eine Datei sprechen",
+						"what": "Direkt in **Dateien** eröffnest du einen Tisch zu einem Dokument. Was ihr entscheidet, steht danach neben der Datei.",
+						"how": [
+							"Öffne in **Dateien** das Menü eines Dokuments und wähle **Am runden Tisch besprechen**.",
+							"Vorgeschlagen ist, wer die Datei schon hat. Nimm Leute heraus oder hol jemanden dazu.",
+							"Wähle **Jetzt** oder **Später**. Das Dokument liegt beim Hinsetzen schon auf dem Tisch.",
+							"In den Details der Datei zeigt **Runder Tisch** Entscheidungen, wer sie wann notiert hat, und offene Aufgaben."
+						],
+						"good": [
+							"Das sehen nur die Mitglieder des Raums. Wer ihn leitet, kann Titel, Entscheidungen und Aufgaben für alle freigeben, die die Datei öffnen können.",
+							"Alle am Tisch können das Dokument lesen, auch wenn es ihnen vorher nicht geteilt war."
+						]
+					},
+					"en": {
+						"title": "Talking about a file",
+						"what": "Open a table about a document right inside **Files**. What you decide stands next to the file afterwards.",
+						"how": [
+							"In **Files**, open the menu of a document and choose **Talk about it at the table**.",
+							"Whoever has the file already is proposed. Take people out or add somebody.",
+							"Choose **Now** or **Later**. The document already lies on the table when you sit down.",
+							"In the details of the file, **Round Table** shows decisions, who wrote them down and when, and open tasks."
+						],
+						"good": [
+							"Only members of the room see this. Whoever runs it can show title, decisions and tasks to everybody who can open the file.",
+							"Everybody at the table can read the document, even if it was not shared with them before."
+						]
+					}
 				}
 			]
 		},

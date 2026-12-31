@@ -72,6 +72,7 @@ Rooms, chat and video calls for Nextcloud, built around one idea: **the best mee
 - **Whisper to one person.** Your voice leaves the room and goes over a line of its own; the others see that you whisper, not with whom.
 - **“What was that?”** Press `R` and hear the last seconds again. Kept for 30 seconds in the memory of your window, never stored or sent.
 - **Quiet signs** without your name, and a **constellation** that shows who answers whom.
+- **Talk about a file, right from Files.** One click opens a table with the document on it and proposes whoever has it already. What you decide stands next to the file afterwards, for those who were at the table.
 - **In your calendar, and by mail.** Add a video call to any event in the Calendar app; everybody invited gets the link by mail, and the room follows the event.
 - **Everybody can point.** Hold the mouse button on a shared screen and your light runs across it for all.
 - **Another place behind you.** Blur, 19 rooms from an office above the evening city to the hall of the round table, a reception that shows your own logo, 13 living places, your own picture, 15 filters, snow or gold dust in the air, and better light, worked out on your own computer. Invite everybody to the same place, and step away without a word: the others see “Back in a moment”.

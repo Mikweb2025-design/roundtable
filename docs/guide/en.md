@@ -1515,6 +1515,18 @@ An appointment type can belong to several people: taking turns or all together. 
 - Calendars are only asked whether somebody is free, never what is in them.
 - Taking turns means: whoever has the fewest appointments in the next 30 days, and on a tie whoever waited longest.
 
+### Talking about a file
+
+Open a table about a document right inside **Files**. What you decide stands next to the file afterwards.
+
+1. In **Files**, open the menu of a document and choose **Talk about it at the table**.
+2. Whoever has the file already is proposed. Take people out or add somebody.
+3. Choose **Now** or **Later**. The document already lies on the table when you sit down.
+4. In the details of the file, **Round Table** shows decisions, who wrote them down and when, and open tasks.
+
+- Only members of the room see this. Whoever runs it can show title, decisions and tasks to everybody who can open the file.
+- Everybody at the table can read the document, even if it was not shared with them before.
+
 ## For administrators
 
 <a id="connections"></a>

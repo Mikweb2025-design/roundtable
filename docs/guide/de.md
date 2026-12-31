@@ -1515,6 +1515,18 @@ Eine Terminart kann mehreren gehören: abwechselnd oder alle zusammen. Die Tafel
 - Von Kalendern wird nur gefragt, ob jemand frei ist, nie, was darin steht.
 - Abwechselnd heißt: wer in den nächsten 30 Tagen die wenigsten Termine hat, bei Gleichstand wer am längsten keinen bekam.
 
+### Über eine Datei sprechen
+
+Direkt in **Dateien** eröffnest du einen Tisch zu einem Dokument. Was ihr entscheidet, steht danach neben der Datei.
+
+1. Öffne in **Dateien** das Menü eines Dokuments und wähle **Am runden Tisch besprechen**.
+2. Vorgeschlagen ist, wer die Datei schon hat. Nimm Leute heraus oder hol jemanden dazu.
+3. Wähle **Jetzt** oder **Später**. Das Dokument liegt beim Hinsetzen schon auf dem Tisch.
+4. In den Details der Datei zeigt **Runder Tisch** Entscheidungen, wer sie wann notiert hat, und offene Aufgaben.
+
+- Das sehen nur die Mitglieder des Raums. Wer ihn leitet, kann Titel, Entscheidungen und Aufgaben für alle freigeben, die die Datei öffnen können.
+- Alle am Tisch können das Dokument lesen, auch wenn es ihnen vorher nicht geteilt war.
+
 ## Für die Verwaltung
 
 <a id="connections"></a>

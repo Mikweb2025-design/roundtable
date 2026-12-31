@@ -12,7 +12,7 @@ const words = (f: string) => {
 	return Object.fromEntries(['de', 'it'].map((l) => { const all = existsSync(`l10n-src/${l}.json`) ? JSON.parse(readFileSync(`l10n-src/${l}.json`, 'utf8')) : {}; return [l, Object.fromEntries(used.filter((k) => k in all).map((k) => [k, all[k]]))] }))
 }
 
-// boot and calendar run on every page and are one small file each. main is a module: a tiny door with a
+// boot runs on every page, calendar and about inside the Calendar and the Files app; each is one small file. main is a module: a tiny door with a
 // lasting name, and behind it parts whose names carry their content, so a browser never mixes two versions.
 export default defineConfig({
 	base: './',

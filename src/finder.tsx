@@ -62,6 +62,13 @@ export function useFinder(call: Call, conn: RoomConn, s: State, group: number, q
 		return () => { off(); clearInterval(i) }
 	}, [call])
 	useEffect(() => { wait.current = null; put(null) }, [group])
+	// A table that was opened to talk about one document: it lies there when one sits down.
+	const laid = useRef(false), paper = s.paper ? s.messages.find((m) => m.id === s.paper) ?? s.pins.find((m) => m.id === s.paper) : undefined
+	useEffect(() => {
+		if (laid.current || !paper || paper.deleted || paper.kind !== 'file' || group) return
+		laid.current = true
+		if (!now.current.hit) put({ k: ++count, id: 0, name: paper.body, dir: '', at: 0, size: paper.meta?.size ?? 0, mime: String(paper.meta?.mime ?? ''), others: [], words: [], from: paper.name, msg: paper, spot: null })
+	}, [!paper])
 	const show = async (p: Paper, words: string[], spot: Spot | null) => {
 		const before = new Set(now.current.s.messages.map((m) => m.id))
 		if (!await attempt(() => conn.act('POST', '/files', { fileId: p.id }))) return false
