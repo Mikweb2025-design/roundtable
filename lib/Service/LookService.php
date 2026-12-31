@@ -71,10 +71,19 @@ class LookService {
 		return $this->folder()->getFile($key . '.png')->getContent();
 	}
 
+	/**
+	 * Changes with every change of picture, logo or chair. Browsers keep those pictures for a long while:
+	 * with this mark in their address the own new one is seen at once.
+	 */
+	public function mark(string $uid): string {
+		return substr(md5($this->config->getUserValue($uid, 'avatar', 'version', '0') . '|' . ($this->logo($uid)['key'] ?? '') . '|' . $this->get($uid, 'look_chair')), 0, 10);
+	}
+
 	/** @return array<string,mixed> what the person sees about themselves */
 	public function view(string $uid): array {
 		$user = $this->users->get($uid);
 		return [
+			'mark' => $this->mark($uid),
 			'sender' => $this->get($uid, 'look_sender'),
 			'chair' => $this->get($uid, 'look_chair') === 'avatar' ? 'avatar' : 'logo',
 			'logo' => $this->address($uid),

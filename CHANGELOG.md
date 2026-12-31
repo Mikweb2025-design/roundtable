@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.39.1
+2026-12-31. A new profile picture is shown at once. It was saved, but the browser kept showing the old one for up to a day.
+
 ## 0.39.0
 2026-12-31. My picture and my logo.
 

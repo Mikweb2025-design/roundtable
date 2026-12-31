@@ -1,7 +1,7 @@
 import type { ComponentChildren } from 'preact'
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { hueOf, initials } from './logic'
-import { n, root, t, url } from './nc'
+import { boot, n, root, t, url } from './nc'
 
 /** As ref: puts the cursor there when the element appears. The attribute autofocus only works once per page. */
 /** Where the cursor belongs when this appears; a window looks for the mark once it is open, before that nothing in it can be focused. */
@@ -54,16 +54,19 @@ export const Avatar = ({ id, name, size = 32 }: { id: string, name: string, size
 	const [bad, setBad] = useState(false)
 	const guest = id.startsWith('guest:') || !id
 	return <span class={`rtv-av h${hueOf(id || name)}`} style={{ width: `${size}px`, height: `${size}px`, fontSize: `${size * 0.38}px` }} title={name}>
-		{guest || bad ? initials(name) : <img src={`${root()}/index.php/avatar/${encodeURIComponent(id)}/${size > 64 ? 512 : 64}`} alt="" onError={() => setBad(true)} />}
+		{guest || bad ? initials(name) : <img src={`${root()}/index.php/avatar/${encodeURIComponent(id)}/${size > 64 ? 512 : 64}${fresh(id)}`} alt="" onError={() => setBad(true)} />}
 	</span>
 }
+
+/** Only for oneself: a new picture is seen at once. Those of others change within a day, as everywhere in Nextcloud. */
+const fresh = (id: string) => (id === boot().uid && boot().face ? `?v=${boot().face}` : '')
 
 /** The person on their chair with the camera off: their logo where they chose one, else their picture. */
 export const Crest = ({ id, name, size }: { id: string, name: string, size: number }) => {
 	const [none, setNone] = useState('')
 	if (!id || id.startsWith('guest:') || none === id) return <Avatar id={id} name={name} size={size} />
 	return <span class="rtv-av rtv-crest" style={{ width: `${size}px`, height: `${size}px` }} title={name}>
-		<img src={url(`/look/chair/${encodeURIComponent(id)}`)} alt="" onError={() => setNone(id)} />
+		<img src={url(`/look/chair/${encodeURIComponent(id)}`) + fresh(id)} alt="" onError={() => setNone(id)} />
 	</span>
 }
 

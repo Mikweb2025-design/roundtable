@@ -40,7 +40,7 @@ export const renew = () => (asking ??= (async () => {
 	return true
 })().catch(() => false).finally(() => { asking = null }))
 
-type Boot = { token: string, uid: string | null, name: string, herald?: boolean, chat?: boolean, finder?: boolean, max?: number, chats?: { chats: import('./types').Talk[], unread: number, asks?: number, me?: import('./types').Presence | null } | null, state?: import('./types').State, home?: { from: number, data: import('./types').Home } }
+type Boot = { token: string, uid: string | null, name: string, face?: string, herald?: boolean, chat?: boolean, finder?: boolean, max?: number, chats?: { chats: import('./types').Talk[], unread: number, asks?: number, me?: import('./types').Presence | null } | null, state?: import('./types').State, home?: { from: number, data: import('./types').Home } }
 /** What came with the page. Every address asks for it, so it is read only once. */
 let booted: Boot | null = null
 export function boot(): Boot {

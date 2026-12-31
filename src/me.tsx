@@ -4,7 +4,7 @@ import { PickPortrait } from './portrait'
 import { ApiError, call, csrfHeaders } from './room'
 import { Icon, Modal, attempt, toast } from './ui'
 
-type Look = { sender: string, chair: 'logo' | 'avatar', logo: string, light: boolean, picture: boolean, mayPicture: boolean }
+type Look = { mark: string, sender: string, chair: 'logo' | 'avatar', logo: string, light: boolean, picture: boolean, mayPicture: boolean }
 
 async function send(path: string, file: Blob, name: string): Promise<Look> {
 	const d = new FormData(); d.append('file', file, name)
@@ -15,17 +15,17 @@ async function send(path: string, file: Blob, name: string): Promise<Look> {
 
 /** My picture and my logo: how one appears on the chair, in the chat, in mails and to guests. */
 export function Me({ close }: { close: () => void }) {
-	const [look, setLook] = useState<Look | null>(null), [sender, setSender] = useState(''), [v, setV] = useState(0), up = useRef<HTMLInputElement>(null)
-	const take = (l: Look) => { setLook(l); setSender(l.sender) }
+	const [look, setLook] = useState<Look | null>(null), [sender, setSender] = useState(''), up = useRef<HTMLInputElement>(null)
+	const take = (l: Look) => { boot().face = l.mark; setLook(l); setSender(l.sender) }
 	useEffect(() => { attempt(async () => take(await call('GET', '/look'))) }, [])
 	const uid = boot().uid ?? ''
-	const face = `${root()}/index.php/avatar/${encodeURIComponent(uid)}/512?v=${v}`
+	const face = `${root()}/index.php/avatar/${encodeURIComponent(uid)}/512?v=${look?.mark}`
 	return <Modal title={t('My picture and logo')} onClose={close}>{!look ? <div class="rtv-wait" /> : <div class="rtv-me">
 		<h3>{t('My picture')}</h3>
 		<p>{t('This is your profile picture in the whole of Nextcloud. It stands in the chat and at the table.')}</p>
 		{look.mayPicture
-			? <PickPortrait src={face} set={(b) => attempt(async () => { take(await send('/look/picture', b, 'picture.jpg')); setV(Date.now()) })}
-				clear={look.picture ? () => attempt(async () => { take(await call('DELETE', '/look/picture')); setV(Date.now()) }) : undefined} />
+			? <PickPortrait src={face} set={(b) => attempt(async () => { take(await send('/look/picture', b, 'picture.jpg')) })}
+				clear={look.picture ? () => attempt(async () => { take(await call('DELETE', '/look/picture')) }) : undefined} />
 			: <p>{t('Your picture comes from your account and cannot be changed here.')}</p>}
 		<h3>{t('My logo')}</h3>
 		<p>{t('Optional. It stands on your chair when your camera is off, in your rooms, on your booking page and at the head of your mails.')}</p>

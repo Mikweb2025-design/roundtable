@@ -107,8 +107,10 @@ ok('the sender name has no line breaks and is short', '\n' not in v['sender'] an
 ok('chosen the picture: no logo on the chair', v['chair'] == 'avatar' and req('GET', '/look/chair/admin', user=None)[0] == 404)
 req('POST', '/api/look', {'sender': 'Studio Daniele', 'chair': 'logo'})
 
+before = data(req('GET', '/api/look'))['mark']
 st, b = upload('/api/look/picture', png(400, 200, (10, 140, 90)), 'me.png')
 ok('the profile picture is taken', st == 200 and json.loads(b)['picture'], (st, b[:200]))
+ok('a new picture has a new address for oneself', st == 200 and json.loads(b)['mark'] != before)
 st, p = req('GET', URL + '/index.php/avatar/admin/512', user=('admin', PW))
 ok('Nextcloud shows it, square', st in (200, 201) and p[:4] in (b'\x89PNG', b'\xff\xd8\xff\xe0'), st)
 

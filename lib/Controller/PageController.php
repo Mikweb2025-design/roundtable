@@ -152,7 +152,7 @@ class PageController extends Controller {
 
 	private function app(string $token, bool $chat = false): Response {
 		$u = $this->session->getUser();
-		$this->state->provideInitialState('boot', $this->place() + ['token' => $token, 'uid' => $u?->getUID(), 'name' => $u?->getDisplayName(), 'chat' => $chat, 'max' => \OCA\RoundTable\Service\FileService::limit(), 'chats' => $chat && $u !== null ? $this->list($u->getUID()) : null] + ($u !== null ? ['finder' => \OCP\Server::get(\OCA\RoundTable\Service\FinderService::class)->on($u->getUID())] + $this->first($token, $chat) : []));
+		$this->state->provideInitialState('boot', $this->place() + ['token' => $token, 'uid' => $u?->getUID(), 'name' => $u?->getDisplayName(), 'chat' => $chat, 'max' => \OCA\RoundTable\Service\FileService::limit(), 'chats' => $chat && $u !== null ? $this->list($u->getUID()) : null] + ($u !== null ? ['face' => \OCP\Server::get(\OCA\RoundTable\Service\LookService::class)->mark($u->getUID()), 'finder' => \OCP\Server::get(\OCA\RoundTable\Service\FinderService::class)->on($u->getUID())] + $this->first($token, $chat) : []));
 		Util::addStyle(Application::APP_ID, 'roundtable');
 		return $this->prepare(new TemplateResponse(Application::APP_ID, 'main', $this->scripts()));
 	}
