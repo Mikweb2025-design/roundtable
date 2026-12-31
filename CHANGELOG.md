@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.38.1
+2026-12-31. A new picture in the app store. The app itself is the same as 0.38.0.
+
 ## 0.38.0
 2026-12-31. A document and its table: talk about a file from inside the Files app.
 
