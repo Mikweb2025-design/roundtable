@@ -193,13 +193,23 @@ export function Later({ get, ready, lost, ...props }: { get: () => Promise<any>,
 	const [C, set] = useState<any>(() => ready ?? null)
 	useEffect(() => { if (C) return; get().then((c) => set(() => c)).catch(() => {
 		if (lost) return lost()
-		// The app was updated while this page was open: a fresh page has all its parts again. Nobody is thrown out of a call for it.
-		let last = 0; try { last = +(sessionStorage.getItem('roundtable.fresh') ?? 0) } catch { /* private window */ }
-		if (navigator.onLine && !document.querySelector('.rtv-stage') && Date.now() - last > 60000) { try { sessionStorage.setItem('roundtable.fresh', String(Date.now())) } catch { return toast(stale()) } location.reload() } else toast(stale())
+		refresh()
 	}) }, [])
 	return C ? <C {...props} /> : null
 }
 export const stale = () => t('This part could not be loaded. Reload the page, Round Table may have been updated.')
+
+/**
+ * A part of the app is not there any more: it was updated while this page was open. A fresh page has all its parts again,
+ * so it is loaded anew, once. Nobody is thrown out of a call for it, and without network one only says so.
+ */
+export function refresh() {
+	let last = 0; try { last = +(sessionStorage.getItem('roundtable.fresh') ?? 0) } catch { /* private window */ }
+	if (navigator.onLine && !document.querySelector('.rtv-stage') && Date.now() - last > 60000) {
+		try { sessionStorage.setItem('roundtable.fresh', String(Date.now())) } catch { return toast(stale()) }
+		location.reload()
+	} else toast(stale())
+}
 
 /** Says so when an invitation did not leave; the people list has the links to send by hand. */
 export const unsent = (many = 0) => { if (many) toast(n('%n mail could not be sent. Copy the link under “People” and send it yourself.', '%n mails could not be sent. Copy the links under “People” and send them yourself.', many)) }

@@ -10,7 +10,7 @@ import { ApiError, RoomConn, brought, call as api, keep } from './room'
 import { portrait } from './token'
 import { badge, lastOpen, launch, listen, pushed, ready } from './pwa'
 import type { HomeRoom, Person, Presence, Talk } from './types'
-import { HostLogo, Icon, Later, Toasts, attempt, explain, focus, stale, toast, deeper, way } from './ui'
+import { HostLogo, Icon, Later, Toasts, attempt, explain, focus, refresh, stale, toast, deeper, way } from './ui'
 
 const start = boot()
 brought(start.state ?? null)
@@ -96,7 +96,7 @@ function App() {
 	const [calm, setCalm] = useState(false)
 	useEffect(() => { if (!here || !chat) return; const i = setTimeout(() => { setCalm(true); fetchRooms().catch(() => {}) }, 4000); return () => clearTimeout(i) }, [here, chat])
 	const again = useRef(0), [tries, setTries] = useState(0)
-	useEffect(() => { if (pre || (here && (!chat || calm))) fetchKit().then(() => draw((x) => x + 1), () => { if (pre) { setPre(false); toast(stale()) } else if (here) again.current = window.setTimeout(() => setTries((x) => x + 1), 8000) }); return () => clearTimeout(again.current) }, [here, pre, chat, calm, tries])
+	useEffect(() => { if (pre || (here && (!chat || calm))) fetchKit().then(() => draw((x) => x + 1), () => { if (pre) { setPre(false); refresh() } else if (here) again.current = window.setTimeout(() => setTries((x) => x + 1), 8000) }); return () => clearTimeout(again.current) }, [here, pre, chat, calm, tries])
 	const wantCall = useRef(location.hash === '#call')
 	const { home, load } = start.uid ? useHome(!token && !chat && !book, chat) : { home: null, load: () => {} }
 	const callRef = useRef<{ call: Call | null, conn: RoomConn | null }>({ call: null, conn: null })
@@ -184,7 +184,9 @@ function App() {
 	const join = async (tr: { mic: MediaStreamTrack | null, cam: MediaStreamTrack | null }) => {
 		if (call) leave()
 		const turn = ++joinTurn.current
-		const [kit] = await Promise.all([fetchKit(), conn!.entered])
+		const got = await Promise.all([fetchKit().catch(() => null), conn!.entered])
+		const kit = got[0]
+		if (!kit) { tr.mic?.stop(); tr.cam?.stop(); setPre(false); refresh(); return }
 		if (turn !== joinTurn.current || shown.current !== conn || !conn!.sid) { tr.mic?.stop(); tr.cam?.stop(); if (turn === joinTurn.current && shown.current === conn) { setPre(false); toast(explain(new ApiError('offline', 0))) } return } // somewhere else by now, or without a line
 		const c = new kit.Call(conn!)
 		c.onOver = () => leaveNow.current()

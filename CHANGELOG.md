@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.39.2
+2026-12-31. A call could not be opened in a page that had been open since before an update of the app. The page now loads itself anew.
+
 ## 0.39.1
 2026-12-31. A new profile picture is shown at once. It was saved, but the browser kept showing the old one for up to a day.
 
