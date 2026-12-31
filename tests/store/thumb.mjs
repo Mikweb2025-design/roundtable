@@ -1,21 +1,22 @@
-// The small picture of the app in the store lists, 2:1: a comparison that can still be read when small. node tests/store/thumb.mjs <out.jpg> [hall.jpg]
-// What is said about the others comes from docs/COMPARISON.md: what is not listed there is not claimed here.
+// The small picture of the app in the store lists, 9:5, shown about 360 pixels wide: the hall, the burning sword, few and big words.
+// blender -b --factory-startup -P tests/store/hero.py -- <people> 160 <hall.jpg> near && node tests/store/thumb.mjs <hall.jpg> <out.jpg>
 import { chromium } from 'playwright-core'
 import { readFileSync } from 'node:fs'
-const [, , out, hall] = process.argv, root = new URL('../../', import.meta.url).pathname, data = (p, t) => `data:${t};base64,${readFileSync(p).toString('base64')}`
-const mark = readFileSync(root + 'img/app.svg', 'utf8').replace('fill="#fff"', 'fill="currentColor"')
-const rows = [['Shorter meetings', [2, 0, 0, 0]], ['Minutes per topic', [2, 0, 1, 0]], ['The right file, by itself', [2, 0, 1, 1]], ['Sealed decisions', [2, 0, 0, 0]], ['Your own server', [2, 2, 0, 0]]]
-const sign = (v) => v === 2 ? '<i class="yes"><svg viewBox="0 0 24 24"><path d="M5 12.5 10 17.5 19.5 7"/></svg></i>' : v === 1 ? '<i class="half"></i>' : '<i class="no"></i>'
+const [, , hall, out] = process.argv, root = new URL('../../', import.meta.url).pathname, data = (p, t) => `data:${t};base64,${readFileSync(p).toString('base64')}`
+const scene = data(hall, 'image/jpeg')
+const icon = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`
+// What it does, each of it in the app and in docs/COMPARISON.md
+const does = [['<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', 'Shorter meetings'], ['<path d="M5 12.500 10 17.500 19.500 7"/>', 'Decisions that stay'], ['<path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h4"/>', 'The right file, by itself'], ['<rect x="4" y="10" width="16" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>', 'On your own server']]
 const html = `<!doctype html><meta charset="utf-8"><style>
 @font-face{font-family:B;src:url(${data(root + 'css/fonts/bricolage-grotesque-latin-wght-normal.woff2', 'font/woff2')});font-weight:200 800}
-*{box-sizing:border-box;margin:0}body{width:1440px;height:720px;overflow:hidden;font-family:B;color:#fff;background:#0b0c22 ${hall ? `url(${data(hall, 'image/jpeg')}) center 30%/cover` : ''};position:relative;-webkit-font-smoothing:antialiased}svg{display:block}
-.veil{position:absolute;inset:0;background:linear-gradient(#0b0c22c9,#0b0c22f2 42%)}
-header{position:relative;display:flex;justify-content:space-between;align-items:center;padding:28px 44px 22px}.logo{display:flex;gap:20px;align-items:center;font-size:66px;font-weight:780;letter-spacing:-.035em}.logo svg{width:72px;height:72px;color:#ffc65c}
-header p{font-size:50px;font-weight:720;letter-spacing:-.03em;color:#ffc65c}
-table{position:relative;margin:0 32px;width:1376px;border-collapse:collapse;table-layout:fixed}col.a{width:540px}col.o{width:209px}
-thead td{height:96px;text-align:center;font-size:38px;font-weight:650;line-height:1.05;color:#d5d8f8}thead td.us{color:#2a1a00;font-weight:800;background:#ffc65c;border-radius:30px 30px 0 0}
-th{text-align:left;font-size:45px;font-weight:700;letter-spacing:-.025em;padding-left:14px;white-space:nowrap}tbody tr{border-top:2px solid #ffffff24}tbody th,tbody td{height:96px;text-align:center}tbody th{text-align:left}td.us{background:#ffc65c}tr:last-child td.us{border-radius:0 0 30px 30px}
-i{display:inline-grid;place-items:center;vertical-align:middle}.yes{width:62px;height:62px;border-radius:50%;background:#a3a8ea}.yes svg{width:42px;fill:none;stroke:#10122e;stroke-width:4.2;stroke-linecap:round;stroke-linejoin:round}.us .yes{background:#2a1a00}.us .yes svg{stroke:#ffd27a}.no{width:36px;height:7px;border-radius:4px;background:#7f84c2}.half{width:46px;height:46px;border-radius:50%;border:5px solid #a3a8ea;background:linear-gradient(90deg,#a3a8ea 50%,#0000 50%)}
-</style><div class="veil"></div><header><div class="logo">${mark}Round Table</div><p>Talk less. Decide more.</p></header>
-<table><colgroup><col class="a"><col class="o"><col class="o"><col class="o"><col class="o"></colgroup><thead><tr><td></td><td class="us">Round<br>Table</td><td>Nextcloud<br>Talk</td><td>Google<br>Meet</td><td>Microsoft<br>Teams</td></tr></thead><tbody>${rows.map(([h, v]) => `<tr><th>${h}</th>${v.map((x, i) => `<td class="${i ? '' : 'us'}">${sign(x)}</td>`).join('')}</tr>`).join('')}</tbody></table>`
-const b = await chromium.launch({ channel: 'chrome' }), p = await b.newPage({ viewport: { width: 1440, height: 720 } }); await p.setContent(html); await p.evaluate(() => document.fonts.ready); await p.screenshot({ path: out, type: 'jpeg', quality: 90 }); await b.close()
+*{box-sizing:border-box;margin:0}body{width:1440px;height:800px;overflow:hidden;position:relative;background:#0b0c22;color:#fff;font-family:B;text-align:center;-webkit-font-smoothing:antialiased}svg{display:block}
+.s,.g,.v{position:absolute;inset:0;background:url(${scene}) center/cover}.s{filter:saturate(1.12) contrast(1.04)}
+.g{filter:brightness(.62) contrast(2.6) blur(26px);mix-blend-mode:screen;opacity:.62}
+.h{position:absolute;inset:0;mix-blend-mode:screen;background:radial-gradient(8% 38% at 50% 24%,#ffa93070,#ff8a1f38 50%,#0000),radial-gradient(38% 50% at 50% 27%,#ff9a2e4a,#0000)}
+.v{background:linear-gradient(#0b0c2200,#0b0c2200 36%,#0b0c22d8 56%,#0b0c22 74%),radial-gradient(90% 110% at 50% 26%,#0000 55%,#0b0c22b0)}
+main{position:absolute;inset:auto 0 30px}h1{font-size:132px;line-height:1;font-weight:800;letter-spacing:-.052em;white-space:nowrap;text-shadow:0 6px 40px #0b0c22}
+h1 b{background:linear-gradient(95deg,#ffe3a1,#ffc24f 45%,#ff8f3d);-webkit-background-clip:text;color:#0000;padding-right:.06em;text-shadow:none}
+p{margin:12px 0 24px;font-size:52px;font-weight:620;letter-spacing:-.025em}ul{list-style:none;padding:0 64px;display:grid;grid-template-columns:auto auto;justify-content:space-between;gap:14px 24px}
+li{display:flex;align-items:center;gap:20px;font-size:53px;font-weight:700;letter-spacing:-.03em;white-space:nowrap}li svg{flex:none;width:70px;height:70px;padding:13px;border-radius:50%;color:#2a1a00;background:linear-gradient(#ffdc8c,#ffb93f)}
+</style><div class="s"></div><div class="g"></div><div class="h"></div><div class="v"></div><main><h1>Talk less. <b>Decide more.</b></h1><p>Video calls and chat, right in Nextcloud</p><ul>${does.map(([d, t]) => `<li>${icon(d)}${t}</li>`).join('')}</ul></main>`
+const b = await chromium.launch({ channel: 'chrome' }), p = await b.newPage({ viewport: { width: 1440, height: 800 } }); await p.setContent(html); await p.evaluate(() => document.fonts.ready); await p.screenshot({ path: out, type: 'jpeg', quality: 90 }); await b.close()

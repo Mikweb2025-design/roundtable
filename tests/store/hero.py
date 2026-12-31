@@ -1,7 +1,8 @@
 """The scene of the hero picture: the sword in the round table, light running round the rim, people on their chairs, one chair waiting.
-blender -b --factory-startup -P tests/store/hero.py -- <dir with anna, marco, sofia, jonas.png> <samples> <out.jpg>"""
+blender -b --factory-startup -P tests/store/hero.py -- <dir with anna, marco, sofia, jonas.png> <samples> <out.jpg> [near]
+near: closer, brighter, 9:5, for the small picture in the store lists (thumb.mjs)."""
 import os, sys
-people, count, target = sys.argv[sys.argv.index('--') + 1:]
+people, count, target, *more = sys.argv[sys.argv.index('--') + 1:]; near = 'near' in more
 mine = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'round.py')).read(); exec(mine[:mine.index('\ndef scene(')]); exec(mine[mine.index('\ndef gpu()'):mine.index('\nos.makedirs')])
 samples = int(count); bpy.ops.wm.read_factory_settings(use_empty=True); gpu(); s = S(); s.render.engine = 'CYCLES'; s.cycles.device = 'GPU'; s.cycles.samples = samples; s.cycles.use_denoising = True; s.cycles.max_bounces = 7; s.cycles.sample_clamp_indirect = 6; s.cycles.caustics_reflective = s.cycles.caustics_refractive = False
 s.world = D.worlds.new('w'); s.world.use_nodes = True; next(q for q in s.world.node_tree.nodes if q.type == 'BACKGROUND').inputs[0].default_value = (.010, .012, .026, 1)
@@ -34,8 +35,8 @@ def show(name, q):
 	im = D.images.load(f'{people}/{name}.png', check_existing=True); a = im.size[0] / im.size[1]; k = (W / H) / a; u0, u1, v0, v1 = (.5 - k / 2, .5 + k / 2, 0, 1) if k < 1 else (0, 1, .5 - .5 / k, .5 + .5 / k)
 	mid = sum(q, Vector()) / 4; nor = (q[1] - q[0]).cross(q[3] - q[0]).normalized() * .055; nor = nor if nor.dot(-mid) > 0 else -nor
 	me = D.meshes.new(name); me.from_pydata([p + nor for p in q], [], [(0, 1, 2, 3)]); uv = me.uv_layers.new(); [setattr(uv.data[i], 'uv', c) for i, c in enumerate([(u0, v1), (u1, v1), (u1, v0), (u0, v0)])]; me.materials.append(screen(name)); o = D.objects.new(name, me); s.collection.objects.link(o)
-eye = Vector((-.55, -(R + 2.55), 2.75))
-for deg, who in ((150, 'jonas'), (117, 'sofia'), (85, 'marco'), (53, ''), (19, 'anna')):
+eye = Vector((0, -(R + 2.9), 2.55)) if near else Vector((-.55, -(R + 2.55), 2.75))
+for deg, who in ((152, 'jonas'), (112, 'sofia'), (68, 'marco'), (28, 'anna')) if near else ((150, 'jonas'), (117, 'sofia'), (85, 'marco'), (53, ''), (19, 'anna')):
 	a = math.radians(deg); x, y = (R + .34) * math.cos(a), (R + .34) * math.sin(a); mid = math.atan2(-y, -x); me_ = math.atan2(eye.y - y, eye.x - x); k = (me_ - mid + math.pi) % (2 * math.pi) - math.pi; q = seat(x, y, mid + k * .55 + math.pi / 2, wood, brass, hide)
 	if who: show(who, q)
 	else: lamp(x * .72, y * .72, 2.0, 38, (1, .60, .22), .12); D.objects[bpy.context.scene.collection.objects[-1].name].visible_glossy = False # nobody there, and still it speaks
@@ -45,8 +46,12 @@ area(-6, -2.5, 4, 3, 3, 210, (.42, .58, 1), (0, 1, 1)); area(5, -3, 4, 3, 3, 170
 for q in D.objects:
 	if q.type == 'LIGHT' and q.data.type == 'AREA': q.visible_glossy = False
 cam = D.cameras.new('c'); co = D.objects.new('c', cam); s.collection.objects.link(co); s.camera = co; co.location = eye; co.rotation_euler = (Vector((0, .35, 1.02)) - eye).to_track_quat('-Z', 'Y').to_euler(); cam.lens = 21.5; cam.sensor_width = 36; cam.shift_x = -.200; cam.shift_y = -.085; cam.dof.use_dof = True; cam.dof.focus_distance = (Vector((0, .2, 1.2)) - eye).length; cam.dof.aperture_fstop = 3.2
+if near: # the sword burns, and everybody is closer
+	cam.lens = 25; cam.shift_x = 0; cam.shift_y = -.113; lamp(0, -1.1, 2.6, 60, (1, .66, .30), .3); D.objects[s.collection.objects[-1].name].visible_glossy = False; cam.dof.aperture_fstop = 6; spot.energy = 700; lamp(0, -.25, 1.6, 55, (1, .52, .16), .12); D.objects[s.collection.objects[-1].name].visible_glossy = False; e.scale = (1.45, 1.45, .98); e.rotation_euler = (0, 0, 0)
+	i = next(q for q in steel.node_tree.nodes if q.type == 'BSDF_PRINCIPLED').inputs; i['Emission Color'].default_value = (1, .56, .16, 1); i['Emission Strength'].default_value = 2.2
 small = samples < 60; s.render.resolution_x, s.render.resolution_y = (960, 540) if small else (2400, 1350)
-s.view_settings.exposure = .5; s.view_settings.view_transform = 'AgX'
+if near: s.render.resolution_x, s.render.resolution_y = (900, 500) if small else (2160, 1200)
+s.view_settings.exposure = .55 if near else .5; s.view_settings.view_transform = 'AgX'
 try: s.view_settings.look = 'AgX - Medium High Contrast'
 except TypeError: pass
 s.render.image_settings.file_format = 'JPEG'; s.render.image_settings.quality = 93; s.render.filepath = target; bpy.ops.render.render(write_still=True); print('DONE')
