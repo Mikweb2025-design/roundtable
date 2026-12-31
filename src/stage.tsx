@@ -47,7 +47,7 @@ import { kindOf } from './kinds'
 import { Marker, Minutes, MomentRow, Transcript } from './roomview'
 import { People } from './people'
 import type { Message, Moment, Session, State } from './types'
-import { Avatar, Icon, attempt, toast, useNow, focus } from './ui'
+import { Avatar, Crest, HostLogo, Icon, attempt, toast, useNow, focus } from './ui'
 
 export const REACT = ['👏', '👍', '❤️', '😂', '🎉', '😮', '🙏']
 
@@ -116,7 +116,7 @@ export function Tile({ s, call, me, pan, style, big }: { s: Session, call: Call,
 	return <div ref={box} class={`rtv-tile${call.speaking === s.sid ? ' speaks' : ''}${big ? ' big' : ''}`} data-tile="cam" data-name={s.name} data-voice={s.sid} style={style}>
 		{call.speaking === s.sid && <i class="ring"><i /></i>}
 		<Media stream={me ? own : r?.cam ?? null} muted={me} pan={me ? undefined : pan} voice={voice} mirror={me} hidden={!cam} />
-		{!cam && <Avatar id={s.actor} name={s.name} size={big ? 150 : 92} />}
+		{!cam && <Crest id={s.actor} name={s.name} size={big ? 150 : 92} />}
 		{call.away.has(s.sid) && cam && <span class="link aw">{me ? t('The others see that you are away') : t('Back in a moment')}</span>}
 		{!me && !r?.ready && <span class="link">{r?.failed ? t('Connecting again …') : t('Connecting …')}</span>}
 		<span class="nm">{!mic && <Icon name="mic" off />}{me ? t('You') : s.name}{mark && !call.seat && <button class={'nr ' + mark} title={t('You changed how loud {name} is for you', { name: s.name })} aria-label={mark === 'off' ? t('You do not hear {name}', { name: s.name }) : t('You changed how loud {name} is for you', { name: s.name })} onClick={(e) => { e.stopPropagation(); dispatchEvent(new Event('rtv-near')) }} onDblClick={(e) => e.stopPropagation()}><Icon name="ear" off={mark === 'off'} /></button>}</span>
@@ -267,11 +267,11 @@ export function Prejoin({ conn, s, onJoin, onClose }: { conn: RoomConn, s: State
 	return <div class="rtv-pre" role="dialog" aria-label={t('Before you join')}>
 		<Air mood={{ phase: 0.5, late: 0, ring: -1 }} lamps={() => glass.current ? [glass.current] : []} />
 		<button class="rtv-ib x" aria-label={t('Close')} onClick={onClose}><Icon name="x" /></button>
-		<div class="mirrorbox" ref={glass}><Media stream={stream} muted mirror hidden={!cam} />{!cam && <Avatar id={s.me.id} name={s.me.name} size={120} />}
+		<div class="mirrorbox" ref={glass}><Media stream={stream} muted mirror hidden={!cam} />{!cam && <Crest id={s.me.id} name={s.me.name} size={120} />}
 			<div class="ctl"><button class={'rtv-round-b' + (mic ? '' : ' off')} aria-pressed={!!mic} aria-label={t('Microphone')} onClick={() => change({ mic: !prefs.mic })}><Icon name="mic" off={!mic} /></button><button class={'rtv-round-b' + (cam ? '' : ' off')} aria-pressed={!!cam} aria-label={t('Camera')} onClick={() => change({ cam: !prefs.cam })}><Icon name="cam" off={!cam} /></button><button class={'rtv-round-b' + (looks ? ' on' : '')} aria-expanded={looks} aria-label={t('Background and filters')} title={t('Background and filters')} onClick={() => { setLooks(!looks); if (!looks && !prefs.cam) change({ cam: true }) }}><Icon name="look" /></button></div>
 			<span class="meter" ref={lvl} />
 		</div>
-		<div class="info"><h2>{s.room.name}</h2>
+		<div class="info"><HostLogo token={conn.token} /><h2>{s.room.name}</h2>
 			<p>{here.length ? t('Inside: {names}', { names: here.map((x) => x.name).join(', ') }) : t('You are the first.')}</p>
 			<Told s={s} all={here} />
 			{(!secure || err) && <p class="warn">{!secure ? t('Camera and microphone need a secure address (https). You can still join and listen.') : err === 'look' ? t('This browser can not change the background. Your room stays hidden until you choose “My room”.') : err === 'mic' ? t('No access to the microphone. You can still join and listen.') : t('No access to the camera. You can join without it.')}</p>}
@@ -452,7 +452,7 @@ export function Stage({ call, conn, s, mini, expand, leave }: { call: Call, conn
 	return <div class={`rtv-stage ${mode}${panel && !mini ? ' with-panel' : ''}${split && !mini ? ' split' : ''}`} ref={stage} onMouseMove={lean}>
 		{mode === 'table' && round3 && <Banquet key="hall3" at={round3} room={room} />}
 		{!mini && <Air key={'g' + group} rest={map} world={world} mood={mood} lamps={lamps} table={() => stage.current?.querySelector('.tbl') ?? null} />}
-		{!mini && <header><div class="ti"><b>{s.room.name}</b><small title={call.transport?.kind === 'server' ? t('via media server') : t('direct, end to end')}>{s.call ? clock(now - s.call.startedAt) : ''}</small></div>{cast && <OfCast key="OnAir" of="OnAir" cast={cast} now={now} />}<Lamp s={s} all={all} /><Rail s={s} conn={conn} now={now} ready={(pulse.count.find((x) => x[0] === 'on')?.[1] ?? 0) * 2 > all.length} ask={() => setAgenda(!agenda)} />
+		{!mini && <header><HostLogo token={conn.token} /><div class="ti"><b>{s.room.name}</b><small title={call.transport?.kind === 'server' ? t('via media server') : t('direct, end to end')}>{s.call ? clock(now - s.call.startedAt) : ''}</small></div>{cast && <OfCast key="OnAir" of="OnAir" cast={cast} now={now} />}<Lamp s={s} all={all} /><Rail s={s} conn={conn} now={now} ready={(pulse.count.find((x) => x[0] === 'on')?.[1] ?? 0) * 2 > all.length} ask={() => setAgenda(!agenda)} />
 			{absent.length > 0 && absent.length < 30 && !cast && !split && <button class="rtv-hornb" aria-label={t('Call in who is missing')} title={t('Missing: {names}', { names: absent.slice(0, 5).map((m) => m.name).join(', ') })} onClick={() => setHorn(true)}><Icon name="horn" /><i>{absent.length}</i></button>}
 			<button class="rtv-viewb" data-opens aria-label={t('View')} title={t('View')} aria-expanded={views} onClick={() => { setViews(!views); setMore(false) }}><Icon name={layout} /></button></header>}
 		<div class="room" ref={room} onClick={mini ? expand : undefined}>

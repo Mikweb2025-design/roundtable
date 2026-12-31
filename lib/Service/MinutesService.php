@@ -349,6 +349,7 @@ class MinutesService {
 			$t = $this->mailer->createEMailTemplate('roundtable.minutes');
 			$t->setSubject($l->t('Meeting notes: %s', [$m['title']]));
 			$t->addHeader();
+			\OCP\Server::get(LookService::class)->head($t, $room['owner']);
 			$t->addHeading($m['title']);
 			foreach ($m['intro'] as $i) {
 				$t->addBodyText($i);
@@ -364,6 +365,7 @@ class MinutesService {
 			try {
 				$msg = $this->mailer->createMessage();
 				$msg->setTo([$mail => $user->getDisplayName()]);
+				\OCP\Server::get(LookService::class)->from($msg, $room['owner']);
 				$msg->useTemplate($t);
 				$msg->attach($this->mailer->createAttachment($this->markdown($m), 'minutes.md', 'text/markdown'));
 				$this->mailer->send($msg);

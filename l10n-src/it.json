@@ -2497,5 +2497,17 @@
  "Title, decisions and tasks. Never the conversation.": "Titolo, decisioni e compiti. Mai la conversazione.",
  "Shown to you by those who were at the table.": "Condiviso da chi era al tavolo.",
  "Only those at the table see this.": "Lo vede solo chi è al tavolo.",
- "Round Table": "Tavola rotonda"
+ "Round Table": "Tavola rotonda",
+ "My picture and logo": "La mia immagine e il logo",
+ "My picture": "La mia immagine",
+ "This is your profile picture in the whole of Nextcloud. It stands in the chat and at the table.": "È la tua immagine del profilo in tutto Nextcloud. Compare in chat e al tavolo.",
+ "Your picture comes from your account and cannot be changed here.": "La tua immagine arriva dal tuo account e non si può cambiare qui.",
+ "My logo": "Il mio logo",
+ "Optional. It stands on your chair when your camera is off, in your rooms, on your booking page and at the head of your mails.": "Facoltativo. Compare sulla tua sedia a telecamera spenta, nelle tue stanze, sulla tua pagina di prenotazione e in cima alle tue mail.",
+ "No logo yet": "Nessun logo",
+ "Change the logo": "Cambia logo",
+ "Add a logo": "Aggiungi logo",
+ "On my chair when the camera is off": "Sulla mia sedia a telecamera spenta",
+ "My logo, if I have one": "Il mio logo, se ne ho uno",
+ "Name my mails come from": "Nome del mittente delle mie mail"
 }

@@ -29,6 +29,7 @@ class UserDeletedListener implements IEventListener {
 		}
 		$uid = $event->getUser()->getUID();
 		\OCP\Server::get(\OCA\RoundTable\Service\BookingService::class)->forget($uid);
+		\OCP\Server::get(\OCA\RoundTable\Service\LookService::class)->forget($uid);
 		// Who gets this account name later must not find the old private conversations.
 		$this->db->update('rtv_rooms', ['pair' => null], ['kind' => 'direct', 'id' => array_column($this->db->all('rtv_members', ['uid' => $uid]), 'room_id') ?: [0]]);
 		$this->db->delete('rtv_members', ['uid' => $uid]);

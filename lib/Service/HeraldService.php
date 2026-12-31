@@ -219,6 +219,7 @@ class HeraldService {
 		$t = $this->mailer->createEMailTemplate('roundtable.herald');
 		$t->setSubject($l->t('Your scroll from “%s”', [$room['name']]));
 		$t->addHeader();
+		\OCP\Server::get(LookService::class)->head($t, $s['by_uid']);
 		$t->addHeading($room['name']);
 		$t->addBodyText($l->t('%1$s, %2$s sends you what was decided and what you promised.', [$p['name'], $from]));
 		foreach ($x['mine'] as $m) {
@@ -236,6 +237,7 @@ class HeraldService {
 			if ($host?->getEMailAddress()) {
 				$msg->setReplyTo([$host->getEMailAddress() => $from]);
 			}
+			\OCP\Server::get(LookService::class)->from($msg, $s['by_uid']);
 			$msg->useTemplate($t);
 			return $this->mailer->validateMailAddress($p['email']) && $this->mailer->send($msg) === [];
 		} catch (\Throwable $e) {

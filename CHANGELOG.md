@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.39.0
+2026-12-31. My picture and my logo.
+
+- A new button on the start page: change your profile picture (the one of Nextcloud) and add a logo of your own. Both are optional.
+- With the camera off your chair carries your logo, or your picture, as you choose.
+- Your logo also stands in your rooms, on the page your guests open, on your booking page and at the head of the mails that go out in your name, which can come from a name you choose.
+- The logo has an address nobody can guess; whoever has it, for example from a mail, can open the picture.
+
 ## 0.38.1
 2026-12-31. A new picture in the app store. The app itself is the same as 0.38.0.
 

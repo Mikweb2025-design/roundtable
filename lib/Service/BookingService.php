@@ -64,7 +64,8 @@ class BookingService {
 	/** @param list<string> $uids who the client meets; only the owner of the page has a photo there */
 	private function hostView(array $page, array $uids): array {
 		return ['name' => implode(', ', array_map(fn ($u) => $this->users->get($u)?->getDisplayName() ?? '', $uids)),
-			'photo' => $uids === [$page['uid']] && $this->users->get($page['uid'])?->getAvatarImage(64) !== null];
+			'photo' => $uids === [$page['uid']] && $this->users->get($page['uid'])?->getAvatarImage(64) !== null,
+			'logo' => \OCP\Server::get(LookService::class)->address($page['uid'])];
 	}
 
 	/** @return list<int> */

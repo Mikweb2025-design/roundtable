@@ -7,7 +7,7 @@ import { boot, lang, locale, n, root, speak, t, token as csrf, url, type Words }
 
 type Place = 'video' | 'phone' | 'onsite'
 type State = 'hold' | 'asked' | 'booked' | 'done' | 'off' | 'denied' | 'lapsed'
-type Host = { name: string, photo: boolean }
+type Host = { name: string, photo: boolean, logo?: string }
 type Info = { title: string, about: string, place: Place, placeText: string, mins: number, accent: string, brand: boolean, host: Host, zone: string, from: number, to: number, checkMail: boolean, approve: boolean, asks: Ask[], words: Record<string, { title: string, about: string, asks: string[] }>, waits: boolean }
 type View = { state: State, start: number, end: number, mins: number, title: string, place: Place, placeText: string, accent: string, brand: boolean, host: Host, slug: string, clientName: string, zone: string, hostZone: string, join: string | null, canMove: boolean, canCancel: boolean, holdUntil: number, reason: string } & More
 type Key = { token: string, code: string, fresh: boolean }
@@ -132,6 +132,7 @@ const placeName = (p: Place) => (p === 'video' ? t('Video call') : p === 'phone'
 
 function Head({ host, slug, title, mins, place, placeText, about }: { host: Host, slug: string, title: string, mins: number, place: Place, placeText: string, about?: string }) {
 	return <header class="bk-head">
+		{host.logo && <img class="bk-logo" src={host.logo} alt="" />}
 		<Face host={host} slug={slug} />
 		<div>
 			<p class="bk-who">{host.name}</p>

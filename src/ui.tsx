@@ -1,7 +1,7 @@
 import type { ComponentChildren } from 'preact'
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { hueOf, initials } from './logic'
-import { n, root, t } from './nc'
+import { n, root, t, url } from './nc'
 
 /** As ref: puts the cursor there when the element appears. The attribute autofocus only works once per page. */
 /** Where the cursor belongs when this appears; a window looks for the mark once it is open, before that nothing in it can be focused. */
@@ -56,6 +56,21 @@ export const Avatar = ({ id, name, size = 32 }: { id: string, name: string, size
 	return <span class={`rtv-av h${hueOf(id || name)}`} style={{ width: `${size}px`, height: `${size}px`, fontSize: `${size * 0.38}px` }} title={name}>
 		{guest || bad ? initials(name) : <img src={`${root()}/index.php/avatar/${encodeURIComponent(id)}/${size > 64 ? 512 : 64}`} alt="" onError={() => setBad(true)} />}
 	</span>
+}
+
+/** The person on their chair with the camera off: their logo where they chose one, else their picture. */
+export const Crest = ({ id, name, size }: { id: string, name: string, size: number }) => {
+	const [none, setNone] = useState('')
+	if (!id || id.startsWith('guest:') || none === id) return <Avatar id={id} name={name} size={size} />
+	return <span class="rtv-av rtv-crest" style={{ width: `${size}px`, height: `${size}px` }} title={name}>
+		<img src={url(`/look/chair/${encodeURIComponent(id)}`)} alt="" onError={() => setNone(id)} />
+	</span>
+}
+
+/** The logo of who runs the room. Nothing where they have none. */
+export const HostLogo = ({ token }: { token: string }) => {
+	const [none, setNone] = useState('')
+	return none === token ? null : <img class="rtv-hostlogo" src={url(`/look/room/${token}`)} alt="" onError={() => setNone(token)} />
 }
 
 export function Modal({ title, onClose, children, wide }: { title: string, onClose: () => void, children: ComponentChildren, wide?: boolean }) {
@@ -150,7 +165,7 @@ const messages: Record<string, () => string> = {
 	not_now: () => t('This is not possible right now. Something may have changed in the meantime.'), not_yours: () => t('This belongs to somebody else.'), round_closed: () => t('The round is already over.'), bad_point: () => t('A topic needs a title, and a meeting holds at most 60 topics.'),
 	not_planned: () => t('This meeting is over or was called off already.'), lobby: () => t('Somebody has to let you in first.'), busy: () => t('Several people are changing this right now. Try again in a moment.'), media_server: () => t('The media server does not answer.'),
 	no_call: () => t('Nobody is in a call here right now.'), tape_full: () => t('There is not enough space in your files for a recording.'), slowly: () => t('That was a lot at once. Wait a minute and try again.'),
-	no_speech: () => t('This Nextcloud has no speech recognition yet.'), bad_mail: () => t('This is not a mail address.'), many_mails: () => t('These are too many at once: 50 addresses at a time, 200 for a room.'), name_missing: () => t('A name is missing.'),	still_planned: () => t('A meeting of this room is still in your calendar. Call it off first, then you can leave.'), no_picture: () => t('This picture can not be opened. Please take another one.'), too_big: () => t('The file is too big.'), upload_failed: () => t('The upload did not work.'),
+	no_speech: () => t('This Nextcloud has no speech recognition yet.'), picture_locked: () => t('Your picture comes from your account and cannot be changed here.'), bad_mail: () => t('This is not a mail address.'), many_mails: () => t('These are too many at once: 50 addresses at a time, 200 for a room.'), name_missing: () => t('A name is missing.'),	still_planned: () => t('A meeting of this room is still in your calendar. Call it off first, then you can leave.'), no_picture: () => t('This picture can not be opened. Please take another one.'), too_big: () => t('The file is too big.'), upload_failed: () => t('The upload did not work.'),
 	slot_taken: () => t('Somebody else has just taken this time. Choose another one.'), too_late: () => t('It is too late for this now.'), calendar_down: () => t('The calendar does not answer. Try again in a moment.'), mail_bad: () => t('This is not a mail address.'), many: () => t('That was a lot at once. Wait a minute and try again.'),
 	bad_input: () => t('Something in what you entered is not right.'), no_mail_address: () => t('Your account has no mail address. Add one in your personal settings first.'), no_calendar: () => t('You have no calendar of your own. Open the Calendar app once.'), not_allowed: () => t('You are not allowed to do this.'),
 }

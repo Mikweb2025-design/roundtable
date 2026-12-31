@@ -72,6 +72,7 @@ class InviteService {
 		$t = $this->mailer->createEMailTemplate('roundtable.invite');
 		$t->setSubject($l->t('%1$s invites you to a video call: %2$s', [$name, $room['name']]));
 		$t->addHeader();
+		\OCP\Server::get(LookService::class)->head($t, $by);
 		$t->addHeading($room['name']);
 		$t->addBodyText($l->t('%s invites you to a video call.', [$name]));
 		if ($room['starts_at'] > 0) {
@@ -96,6 +97,7 @@ class InviteService {
 			if ($host?->getEMailAddress()) {
 				$msg->setReplyTo([$host->getEMailAddress() => $name]);
 			}
+			\OCP\Server::get(LookService::class)->from($msg, $by);
 			$msg->useTemplate($t);
 			return $this->mailer->send($msg) === [];
 		} catch (\Throwable $e) {
@@ -136,6 +138,7 @@ class InviteService {
 		$t = $this->mailer->createEMailTemplate('roundtable.off');
 		$t->setSubject($l->t('Called off: %s', [$what['name']]));
 		$t->addHeader();
+		\OCP\Server::get(LookService::class)->head($t, $what['by']);
 		$t->addHeading($what['name']);
 		$t->addBodyText($l->t('%s has called this meeting off. You do not need to come.', [$name]));
 		$t->addBodyListItem($this->dates->formatDateTime($what['starts_at'], 'full', 'short', $tz, $l) . ' (' . $tz->getName() . ')', $l->t('When'));
@@ -146,6 +149,7 @@ class InviteService {
 			if ($host?->getEMailAddress()) {
 				$msg->setReplyTo([$host->getEMailAddress() => $name]);
 			}
+			\OCP\Server::get(LookService::class)->from($msg, $what['by']);
 			$this->mailer->send($msg->useTemplate($t));
 		} catch (\Throwable $e) {
 			$this->logger->warning('Round Table could not tell somebody that a meeting is off', ['app' => 'roundtable', 'exception' => $e]);

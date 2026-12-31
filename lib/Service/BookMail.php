@@ -66,6 +66,7 @@ class BookMail {
 		$t = $this->mailer->createEMailTemplate('roundtable.booking');
 		$t->setSubject($subject);
 		$t->addHeader();
+		\OCP\Server::get(LookService::class)->head($t, $b['uid']);
 		$t->addHeading($page['title']);
 		$t->addBodyText($l->t('Hello %s,', [$b['client_name']]));
 		$t->addBodyText($line);
@@ -125,6 +126,7 @@ class BookMail {
 		$t = $this->mailer->createEMailTemplate('roundtable.booking');
 		$t->setSubject($subject);
 		$t->addHeader();
+		\OCP\Server::get(LookService::class)->head($t, $b['uid']);
 		$t->addHeading($page['title']);
 		$t->addBodyText($l->t('Hello %s,', [$b['client_name']]));
 		$t->addBodyText($line);
@@ -195,6 +197,9 @@ class BookMail {
 			$m->setTo([$to => $name]);
 			if ($reply?->getEMailAddress()) {
 				$m->setReplyTo([$reply->getEMailAddress() => $reply->getDisplayName()]);
+			}
+			if ($reply !== null) { // a mail to their client: under the name they chose
+				\OCP\Server::get(LookService::class)->from($m, $reply->getUID());
 			}
 			$m->useTemplate($t);
 			if ($ics !== null) {

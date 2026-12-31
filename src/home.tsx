@@ -8,7 +8,7 @@ import { openMinutes } from './logic'
 import { dueDay, boot, day, n, t, time, when } from './nc'
 import { call } from './room'
 import type { Home as HomeData, HomeRoom } from './types'
-import { Count, Icon, attempt, toast, useNow } from './ui'
+import { Avatar, Count, Icon, Later, attempt, toast, useNow } from './ui'
 
 function RoomCard({ r, open }: { r: HomeRoom, open: (token: string) => void }) {
 	const todo = r.points.filter((p) => p.state === 'open' && !p.mine).length, min = openMinutes(r.points)
@@ -38,6 +38,7 @@ function Hero({ r, open }: { r: HomeRoom, open: (token: string, join?: boolean) 
 export function HomeView({ home, open, plan, reload, chat, bookings, unread }: { home: HomeData | null, open: (token: string, join?: boolean) => void, plan: () => void, reload: () => void, chat: () => void, bookings: () => void, unread: number }) {
 	const now = useNow(20000), [q, setQ] = useState('')
 	const first = (boot().name ?? '').split(' ')[0]
+	const [me, setMe] = useState(false)
 	const h = new Date().getHours()
 	const hello = h < 11 ? t('Good morning, {name}', { name: first }) : h < 18 ? t('Hello, {name}', { name: first }) : t('Good evening, {name}', { name: first })
 	const going = useRef(false)
@@ -52,9 +53,10 @@ export function HomeView({ home, open, plan, reload, chat, bookings, unread }: {
 	const events = home.day.filter((e) => !e.allDay && e.end > now - 900)
 	const saved = home.savedMinutes, rooms = home.rooms.filter((r) => !isPast(r) && r !== next && (!q || r.name.toLowerCase().includes(q.toLowerCase()))), past = home.rooms.filter((r) => isPast(r) && (!q || r.name.toLowerCase().includes(q.toLowerCase())))
 	return <main class="rtv-home">
+		{me && <Later get={() => import('./me').then((m) => m.Me)} close={() => setMe(false)} />}
 		<header>
 			<div><h1>{hello}</h1><p>{day(now)}</p></div>
-			<div class="acts"><button class="rtv-ib" aria-label={t('Guide')} title={t('Guide: everything explained, with pictures')} onClick={() => dispatchEvent(new Event('rtv-guide'))}><Icon name="question" /></button><button class="rtv-btn tochat" onClick={chat}><Icon name="chat" />{t('Chat')}{unread > 0 && <em>{unread}</em>}</button><button class="rtv-btn" onClick={bookings}><Icon name="cal" />{t('Bookings')}</button><button class="rtv-btn" onClick={start}><Icon name="cam" />{t('Start now')}</button><button class="rtv-btn go" onClick={plan}><Icon name="plus" />{t('Plan a meeting')}</button></div>
+			<div class="acts"><button class="rtv-ib me" aria-label={t('My picture and logo')} title={t('My picture and logo')} onClick={() => setMe(true)}><Avatar id={boot().uid ?? ''} name={boot().name} size={36} /></button><button class="rtv-ib" aria-label={t('Guide')} title={t('Guide: everything explained, with pictures')} onClick={() => dispatchEvent(new Event('rtv-guide'))}><Icon name="question" /></button><button class="rtv-btn tochat" onClick={chat}><Icon name="chat" />{t('Chat')}{unread > 0 && <em>{unread}</em>}</button><button class="rtv-btn" onClick={bookings}><Icon name="cal" />{t('Bookings')}</button><button class="rtv-btn" onClick={start}><Icon name="cam" />{t('Start now')}</button><button class="rtv-btn go" onClick={plan}><Icon name="plus" />{t('Plan a meeting')}</button></div>
 		</header>
 		{live.map((r) => <button class="rtv-livebar" key={r.token} onClick={() => open(r.token, true)}><i />{t('{room} is live', { room: r.name })}<span>{r.live!.people.join(', ')}</span><b>{t('Join')}</b></button>)}
 		{next ? <Hero r={next} open={open} /> : <section class="rtv-hero empty"><Air mood={{ phase: 0.45, late: 0, ring: -1 }} /><div class="txt"><h2>{t('Nothing planned')}</h2><p class="say">{t('Plan a meeting with topics. Whatever people settle beforehand disappears from it, and from the calendar.')}</p></div>
